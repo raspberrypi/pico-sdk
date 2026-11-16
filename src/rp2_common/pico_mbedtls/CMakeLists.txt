@@ -95,7 +95,7 @@ if (EXISTS ${PICO_MBEDTLS_PATH}/${MBEDTLS_TEST_PATH})
             )
         endforeach()
         set_source_files_properties(
-            ${PICO_MBEDTLS_PATH}/library/ssl_srvx.c
+            ${PICO_MBEDTLS_PATH}/library/ssl_srv.c
             ${PICO_MBEDTLS_PATH}/library/x509_crt.c
             ${PICO_MBEDTLS_PATH}/library/pk_ecc.c
             ${PICO_MBEDTLS_PATH}/library/ssl_tls12_server.c
