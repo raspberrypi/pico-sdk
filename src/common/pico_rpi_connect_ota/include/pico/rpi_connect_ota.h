@@ -34,6 +34,23 @@ extern "C" {
 // Applications (e.g. pico_rpi_connect_test) turn them on by defining the
 // *_ENABLE flags in their build. Output goes through RPI_CONNECT_PRINTF
 // (from pico/rpi_connect_util.h) so it can be redirected.
+#ifdef __ZEPHYR__
+#define RPI_CONNECT_OTA_DEBUG(...) LOG_DBG(__VA_ARGS__)
+#define RPI_CONNECT_OTA_INFO(...) LOG_INF(__VA_ARGS__)
+#define RPI_CONNECT_OTA_ERROR(...) LOG_ERR(__VA_ARGS__)
+
+#if RPI_CONNECT_OTA_DEBUG_ENABLE
+#define RPI_CONNECT_OTA_LOG_LEVEL LOG_LEVEL_DBG
+#elif RPI_CONNECT_OTA_INFO_ENABLE
+#define RPI_CONNECT_OTA_LOG_LEVEL LOG_LEVEL_INF
+#elif RPI_CONNECT_OTA_ERROR_ENABLE
+#define RPI_CONNECT_OTA_LOG_LEVEL LOG_LEVEL_ERR
+#else
+#define RPI_CONNECT_OTA_LOG_LEVEL LOG_LEVEL_NONE
+#endif
+
+#else
+
 #ifndef RPI_CONNECT_OTA_DEBUG_ENABLE
 #define RPI_CONNECT_OTA_DEBUG_ENABLE 0
 #endif
@@ -63,6 +80,7 @@ extern "C" {
 #else
 #define RPI_CONNECT_OTA_ERROR(...) do { if (0) { RPI_CONNECT_PRINTF(__VA_ARGS__); } } while (0)
 #endif
+#endif // __ZEPHYR__
 
 /*! \brief OTA deployment lifecycle, persisted in FFS
  *  \ingroup pico_rpi_connect_ota

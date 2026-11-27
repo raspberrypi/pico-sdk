@@ -19,9 +19,15 @@
 typedef void *async_context_t;
 #define cyw43_arch_async_context() NULL
 #else
+
+#ifdef __ZEPHYR__
+typedef void *async_context_t;
+#else
 #include "pico/async_context.h"
 #include "pico/stdio.h"
 struct curl_slist;
+#endif
+
 #endif
 
 #include <ctype.h>
@@ -74,6 +80,24 @@ async_context_t *rpi_connect_default_async_context(void);
 #define RPI_CONNECT_ERROR_ENABLE 0
 #endif
 
+#ifdef __ZEPHYR__
+#define RPI_CONNECT_VERBOSE_DEBUG(...) LOG_DBG(__VA_ARGS__)
+#define RPI_CONNECT_DEBUG(...) LOG_DBG(__VA_ARGS__)
+#define RPI_CONNECT_INFO(...) LOG_INF(__VA_ARGS__)
+#define RPI_CONNECT_ERROR(...) LOG_ERR(__VA_ARGS__)
+
+#if RPI_CONNECT_VERBOSE_DEBUG_ENABLE || RPI_CONNECT_DEBUG_ENABLE
+#define RPI_CONNECT_LOG_LEVEL LOG_LEVEL_DBG
+#elif RPI_CONNECT_INFO_ENABLE
+#define RPI_CONNECT_LOG_LEVEL LOG_LEVEL_INF
+#elif RPI_CONNECT_ERROR_ENABLE
+#define RPI_CONNECT_LOG_LEVEL LOG_LEVEL_ERR
+#else
+#define RPI_CONNECT_LOG_LEVEL LOG_LEVEL_NONE
+#endif
+
+#else
+
 #if RPI_CONNECT_VERBOSE_DEBUG_ENABLE
 #define RPI_CONNECT_VERBOSE_DEBUG(...) RPI_CONNECT_PRINTF(__VA_ARGS__)
 #else
@@ -97,6 +121,7 @@ async_context_t *rpi_connect_default_async_context(void);
 #else
 #define RPI_CONNECT_ERROR(...) do { if (0) { RPI_CONNECT_PRINTF(__VA_ARGS__); } } while(0)
 #endif
+#endif // __ZEPHYR__
 
 // SHA-256 digest size in bytes
 #define RPI_CONNECT_SHA256_SIZE 32

@@ -9,6 +9,12 @@
 #include "pico/rpi_connect_util.h"
 #include "pico/rpi_connect/internal/connect_crypto.h"
 
+#ifdef __ZEPHYR__
+#include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+LOG_MODULE_REGISTER(rpi_connect_ota, RPI_CONNECT_OTA_LOG_LEVEL);
+#endif
+
 #if PICO_ON_DEVICE
 #include "boot/picoboot.h"
 #include "pico/bootrom.h"
@@ -22,6 +28,13 @@
 #if __has_include("device_identity_keys.h")
 #include "device_identity_keys.h"
 #endif
+
+#ifdef __ZEPHYR__
+void sleep_ms(uint32_t ms) {
+    k_msleep(ms);
+}
+#endif
+
 
 static const char *g_client_id;
 static const char *g_serial_number;
@@ -379,6 +392,9 @@ struct rpi_connect_ota_download_ctx {
     rpi_connect_download_context_t *dl_ctx;
     char *expected_checksum;
     int finished;
+#ifdef __ZEPHYR__
+    struct k_sem sem_done;
+#endif
 };
 
 // Run SHA-256 finish + checksum verification.
@@ -411,6 +427,9 @@ static int ota_data_cb(const void *data, size_t data_len, void *arg) {
     if (data == NULL && data_len == 0) {
         RPI_CONNECT_OTA_DEBUG("Download complete: total bytes=%zu\n", ctx->dl.total_bytes);
         ctx->dl.complete = 1;
+#ifdef __ZEPHYR__
+        k_sem_give(&ctx->sem_done);
+#endif
         return 0;
     }
     ctx->dl.total_bytes += data_len;
@@ -466,6 +485,10 @@ rpi_connect_ota_download_ctx_t *rpi_connect_ota_download_start(
         }
     }
 
+#if __ZEPHYR__
+    k_sem_init(&ctx->sem_done, 0, 1);
+#endif
+
     ctx->dl_ctx = rpi_connect_async_download(
         rpi_connect_default_async_context(), uri,
         ota_data_cb, ota_error_cb, ctx, tls_no_verify);
@@ -486,7 +509,13 @@ int rpi_connect_ota_download_poll(
     if (ctx->finished)
         return ctx->finished;
 
+#ifdef __ZEPHYR__
+    if (!ctx->dl.complete) {
+        k_sem_take(&ctx->sem_done, K_FOREVER);
+    }
+#else
     rpi_connect_download_poll(ctx->dl_ctx);
+#endif
 
     if (!ctx->dl.complete && !ctx->dl.error && !ctx->dl.user_error)
         return 0;
@@ -542,6 +571,7 @@ void rpi_connect_ota_download_stop(rpi_connect_ota_download_ctx_t *ctx) {
     free(ctx);
 }
 
+#ifndef __ZEPHYR__
 int rpi_connect_ota_download(
     const char *uri,
     const char *expected_checksum,
@@ -565,6 +595,7 @@ int rpi_connect_ota_download(
     rpi_connect_ota_download_stop(ctx);
     return rc > 0 ? 0 : -1;
 }
+#endif
 
 // The client is authoritative for its capabilities: the full known set is
 // declared via POST /me, with anything this client does not support (e.g. a
@@ -825,6 +856,7 @@ bool rpi_connect_ota_install_update_error_is_transient(rpi_connect_ota_install_u
     return ctx && rpi_connect_ota_download_error_is_transient(ctx->ota_ctx);
 }
 
+#ifndef __ZEPHYR__
 int rpi_connect_ota_install_update(const char *uri, const char *expected_checksum,
                                    bool tls_no_verify) {
     rpi_connect_ota_install_update_ctx_t *ctx =
@@ -841,6 +873,7 @@ int rpi_connect_ota_install_update(const char *uri, const char *expected_checksu
     rpi_connect_ota_install_update_stop(ctx);
     return rc > 0 ? 0 : -1;
 }
+#endif
 
 int rpi_connect_ota_read_identity_key_otp(unsigned int start_row, unsigned char out_key[32]) {
     volatile uint16_t *otp_data = (volatile uint16_t *)OTP_DATA_GUARDED_BASE;
