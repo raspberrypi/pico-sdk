@@ -75,45 +75,47 @@ static io_rw_32 *gpio_lookup_qspi_pad_reg(uint gpio) {
 static void gpio_pads_set_bits(uint gpio, uint32_t bits) {
     if (check_is_qspi_gpio(gpio)) {
         if (check_qspi_gpio_has_pad(gpio)) hw_set_bits(gpio_lookup_qspi_pad_reg(gpio), bits);
-        return;
+    } else {
+        check_gpio_param(gpio);
+        pads_bank0_set_bits(gpio, bits);
     }
-    check_gpio_param(gpio);
-    pads_bank0_set_bits(gpio, bits);
 }
 
 static void gpio_pads_clear_bits(uint gpio, uint32_t bits) {
     if (check_is_qspi_gpio(gpio)) {
         if (check_qspi_gpio_has_pad(gpio)) hw_clear_bits(gpio_lookup_qspi_pad_reg(gpio), bits);
-        return;
+    } else {
+        check_gpio_param(gpio);
+        pads_bank0_clear_bits(gpio, bits);
     }
-    check_gpio_param(gpio);
-    pads_bank0_clear_bits(gpio, bits);
 }
 
 static void gpio_pads_hw_write_masked(uint gpio, uint32_t values, uint32_t write_mask) {
     if (check_is_qspi_gpio(gpio)) {
         if (check_qspi_gpio_has_pad(gpio)) hw_write_masked(gpio_lookup_qspi_pad_reg(gpio), values, write_mask);
-        return;
+    } else {
+        check_gpio_param(gpio);
+        pads_bank0_write_masked(gpio, values, write_mask);
     }
-    check_gpio_param(gpio);
-    pads_bank0_write_masked(gpio, values, write_mask);
 }
 
 static uint32_t gpio_pads_read(uint gpio) {
     if (check_is_qspi_gpio(gpio)) {
         return check_qspi_gpio_has_pad(gpio) ? *gpio_lookup_qspi_pad_reg(gpio) : 0;
+    } else {
+        check_gpio_param(gpio);
+        return pads_bank0_read(gpio);
     }
-    check_gpio_param(gpio);
-    return pads_bank0_read(gpio);
 }
 
 static io_bank0_status_ctrl_hw_t *gpio_lookup_io_reg(uint gpio) {
     if (check_is_qspi_gpio(gpio)) {
         check_qspi_gpio_param(gpio);
         return (io_bank0_status_ctrl_hw_t *)io_qspi_hw + get_qspi_gpio_io_offset(gpio);
+    } else {
+        check_gpio_param(gpio);
+        return &io_bank0_hw->io[gpio];
     }
-    check_gpio_param(gpio);
-    return &io_bank0_hw->io[gpio];
 }
 
 static_assert(sizeof(io_qspi_status_ctrl_hw_t) == sizeof(io_bank0_status_ctrl_hw_t), "");
