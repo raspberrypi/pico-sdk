@@ -85,7 +85,7 @@ static void gpio_pads_clear_bits(uint gpio, uint32_t bits) {
     pads_bank0_clear_bits(gpio, bits);
 }
 
-static void gpio_pads_write_masked(uint gpio, uint32_t values, uint32_t write_mask) {
+static void gpio_pads_hw_write_masked(uint gpio, uint32_t values, uint32_t write_mask) {
     if (check_is_qspi_gpio(gpio)) {
         if (check_qspi_gpio_has_pad(gpio)) hw_write_masked(gpio_lookup_qspi_pad_reg(gpio), values, write_mask);
         return;
@@ -121,7 +121,7 @@ static_assert(IO_QSPI_GPIO_QSPI_SD3_CTRL_OFFSET == (QSPI_GPIO_SD3 - QSPI_GPIO_MI
 #define check_gpio_any_param(gpio) check_gpio_param(gpio)
 #define gpio_pads_set_bits(gpio, bits) pads_bank0_set_bits(gpio, bits)
 #define gpio_pads_clear_bits(gpio, bits) pads_bank0_clear_bits(gpio, bits)
-#define gpio_pads_write_masked(gpio, values, write_mask) pads_bank0_write_masked(gpio, values, write_mask)
+#define gpio_pads_hw_write_masked(gpio, values, write_mask) pads_bank0_write_masked(gpio, values, write_mask)
 #define gpio_pads_read(gpio) pads_bank0_read(gpio)
 #define gpio_io_reg(gpio) (io_bank0_hw->io[gpio])
 #endif
@@ -141,7 +141,7 @@ void gpio_set_function(uint gpio, gpio_function_t fn) {
     check_gpio_any_param(gpio);
     invalid_params_if(HARDWARE_GPIO, ((uint32_t)fn << IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB) & ~IO_BANK0_GPIO0_CTRL_FUNCSEL_BITS);
     // Set input enable on, output disable off
-    gpio_pads_write_masked(gpio,
+    gpio_pads_hw_write_masked(gpio,
                            PADS_BANK0_GPIO0_IE_BITS,
                            PADS_BANK0_GPIO0_IE_BITS | PADS_BANK0_GPIO0_OD_BITS
     );
@@ -164,7 +164,7 @@ gpio_function_t gpio_get_function(uint gpio) {
 // i.e. weak pull to whatever is current high/low state of GPIO.
 void gpio_set_pulls(uint gpio, bool up, bool down) {
     check_gpio_any_param(gpio);
-    gpio_pads_write_masked(
+    gpio_pads_hw_write_masked(
             gpio,
             (bool_to_bit(up) << PADS_BANK0_GPIO0_PUE_LSB) | (bool_to_bit(down) << PADS_BANK0_GPIO0_PDE_LSB),
             PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS
@@ -221,7 +221,7 @@ bool gpio_is_input_hysteresis_enabled(uint gpio) {
 
 void gpio_set_slew_rate(uint gpio, enum gpio_slew_rate slew) {
     check_gpio_any_param(gpio);
-    gpio_pads_write_masked(gpio,
+    gpio_pads_hw_write_masked(gpio,
                     (uint)slew << PADS_BANK0_GPIO0_SLEWFAST_LSB,
                     PADS_BANK0_GPIO0_SLEWFAST_BITS
     );
@@ -239,7 +239,7 @@ enum gpio_slew_rate gpio_get_slew_rate(uint gpio) {
 static_assert(PADS_BANK0_GPIO0_DRIVE_VALUE_8MA == GPIO_DRIVE_STRENGTH_8MA, "");
 void gpio_set_drive_strength(uint gpio, enum gpio_drive_strength drive) {
     check_gpio_any_param(gpio);
-    gpio_pads_write_masked(gpio,
+    gpio_pads_hw_write_masked(gpio,
                     (uint)drive << PADS_BANK0_GPIO0_DRIVE_LSB,
                     PADS_BANK0_GPIO0_DRIVE_BITS
     );
@@ -262,7 +262,7 @@ static void gpio_default_irq_handler(void) {
         for(uint i=gpio;events8 && i<gpio+8;i++) {
             uint32_t events = events8 & 0xfu;
             if (events && !(raw_irq_mask[core] & (1ull << i))) {
-                io_bank0_hw->intr[i / 8] = events << (4 * (i % 8));
+                gpio_acknowledge_irq(i, events);
                 if (callback) {
                     callback(i, events);
                 }
@@ -276,7 +276,7 @@ static void gpio_default_irq_handler(void) {
     for (uint i = 0; events8; i++) {
         uint32_t events = events8 & 0xfu;
         if (events && !(raw_qspi_irq_mask[core] & (1u << i))) {
-            io_qspi_hw->intr = events << (4 * i);
+            gpio_acknowledge_irq(QSPI_GPIO_MIN + i, events);
             if (callback) {
                 callback(QSPI_GPIO_MIN + i, events);
             }
