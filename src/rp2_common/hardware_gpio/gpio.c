@@ -23,13 +23,18 @@ typedef uint32_t raw_irq_mask_type_t;
 #endif
 
 static raw_irq_mask_type_t raw_irq_mask[NUM_CORES];
+
+// Uses macros to ensure there is no change to the code when not using the QSPI GPIOs
 #if PICO_SUPPORT_QSPI_GPIOS
+// Checks are inside accessors/lookups, so check_gpio_any_param is empty
+#define check_gpio_any_param(gpio) ((void)0)
+
 // a 1 bit (indexed from QSPI_GPIO_MIN) means the IRQ is handled by a raw IRQ handler
 static uint8_t raw_qspi_irq_mask[NUM_CORES];
 static_assert(QSPI_GPIO_MAX - QSPI_GPIO_MIN < 8, "");
 
 // Check that layout of bank0 and qspi is the same
-#define static_assert_same_field(reg, bank0_reg, field) static_assert(reg##_##field##_BITS == bank0_reg##_##field##_BITS, "")
+#define static_assert_same_field(bank1_reg, bank0_reg, field) static_assert(bank1_reg##_##field##_BITS == bank0_reg##_##field##_BITS, "")
 static_assert_same_field(PADS_QSPI_GPIO_QSPI_SCLK, PADS_BANK0_GPIO0, IE);
 static_assert_same_field(PADS_QSPI_GPIO_QSPI_SCLK, PADS_BANK0_GPIO0, OD);
 static_assert_same_field(PADS_QSPI_GPIO_QSPI_SCLK, PADS_BANK0_GPIO0, PUE);
@@ -115,9 +120,9 @@ static_assert(sizeof(io_qspi_status_ctrl_hw_t) == sizeof(io_bank0_status_ctrl_hw
 static_assert(IO_QSPI_GPIO_QSPI_SCLK_CTRL_OFFSET == (QSPI_GPIO_SCLK - QSPI_GPIO_MIN) * sizeof(io_qspi_status_ctrl_hw_t) + 4, "");
 static_assert(IO_QSPI_GPIO_QSPI_SD3_CTRL_OFFSET == (QSPI_GPIO_SD3 - QSPI_GPIO_MIN) * sizeof(io_qspi_status_ctrl_hw_t) + 4, "");
 
-#define check_gpio_any_param(gpio) ((void)0) // checked by the accessors/lookups
 #define gpio_io_reg(gpio) (*gpio_lookup_io_reg(gpio))
 #else
+// Checks in check_gpio_any_param, everything else just reads/writes bank0
 #define check_gpio_any_param(gpio) check_gpio_param(gpio)
 #define gpio_pads_set_bits(gpio, bits) pads_bank0_set_bits(gpio, bits)
 #define gpio_pads_clear_bits(gpio, bits) pads_bank0_clear_bits(gpio, bits)
