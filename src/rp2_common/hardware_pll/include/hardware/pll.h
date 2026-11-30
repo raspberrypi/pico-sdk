@@ -19,11 +19,12 @@ extern "C" {
  *
  * \brief Phase Locked Loop control APIs
  *
- * There are two PLLs in RP2040. They are:
- *   - pll_sys - Used to generate up to a 133MHz system clock
- *   - pll_usb - Used to generate a 48MHz USB reference clock
+ * RP2040 and RP2350 each have two PLLs:
+ *   - pll_sys - Used to generate the system clock, up to 133 MHz on RP2040
+ *     and up to 150 MHz on RP2350
+ *   - pll_usb - Used to generate a 48 MHz USB reference clock on both chips
  *
- * For details on how the PLLs are calculated, please refer to the RP2040 datasheet.
+ * For PLL configuration details, see the RP2040 or RP2350 datasheet.
  */
 
 typedef pll_hw_t *PLL;
