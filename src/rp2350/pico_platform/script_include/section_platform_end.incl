@@ -19,6 +19,7 @@ SECTIONS
     POWMAN_POWER_DOMAIN_SRAM_BANK0  = 1;
     POWMAN_POWER_DOMAIN_SRAM_BANK1  = 0;
 
+    /* If this is changed, the matching runtime code in low_power.c must also be updated to keep it in sync */
     /* Convert into bits */
     POWMAN_POWER_DOMAIN_XIP_CACHE_BITS  = 1 << POWMAN_POWER_DOMAIN_XIP_CACHE;
     POWMAN_POWER_DOMAIN_SRAM_BANK0_BITS = 1 << POWMAN_POWER_DOMAIN_SRAM_BANK0;
