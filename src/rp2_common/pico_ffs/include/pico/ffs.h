@@ -40,7 +40,7 @@ extern "C" {
 #define FFS_MAX_VALID_FILE_ID           254
 
 // Maximum length of an individual file that can be specified *on the API*
-// The veracity of this is protected by a static_assert() within ffs_internal.c
+// The veracity of this is protected by a static_assert() in ffs.c
 #define FFS_API_MAX_WRITE_LENGTH        UINT16_MAX
 
 // Structure used by ffs_list() to return stored file information
@@ -113,7 +113,8 @@ int ffs_write(uint file_id, const char *wrdata, uint data_len);
  * other error, the pointer is set to NULL and a suitable PICO_ERROR_xxx code returned.
  * After a failed write or delete, this call first recovers the ffs state from flash,
  * which may program and erase flash and return that recovery's error. A pointer
- * returned earlier stays valid only until the next ffs call that writes, deletes or recovers.
+ * returned earlier stays valid only until the next ffs call that writes, deletes or recovers
+ * (on the host build, only until the next read).
  *
  * \param file_id  The file ID to read. This must be <= FFS_MAX_VALID_FILE_ID
  * \param filedata  A pointer to a pointer to hold the file's data start address.

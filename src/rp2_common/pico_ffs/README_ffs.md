@@ -5,7 +5,7 @@ It is recommended that the reader be at least somewhat familiar with the usage o
 ## Introduction
 This document describes the operation and intended applications of the "femto filing system", hereinafter referred to as **`ffs`** and styled in lower-case.
 
-ffs is a tiny footprint, lightweight flash filing system which is recent addition to the SDK.  ffs is intended to hold configuration and other small data sets which require non-volatile storage; good examples are WiFi SSID and password settings, server and client details, user selected options, etc. etc.
+ffs is a tiny footprint, lightweight flash filing system which is a recent addition to the SDK.  ffs is intended to hold configuration and other small data sets which require non-volatile storage; good examples are WiFi SSID and password settings, server and client details, user selected options, etc. etc.
 
 Note: ffs does *not* in itself provide any security - data is stored in regular flash memory in clear text form.  But if needed, ffs can form part of a secure storage strategy if data stored in ffs is *first* encrypted from within the secure environment.  On retrieval, the data must be decrypted, again from within the secure environment of course.
 
@@ -41,7 +41,7 @@ The ffs source code defines the `FL_OFFSET_TO_READ_ADDR(_o)` macro which is used
 ### Organisation of ffs flash storage
 For its operation, ffs requires a dedicated area of flash memory to be organised into **two** discrete "chunks".  At any point, *one* chunk will be used to store new records in flash, the other chunk is left pre-prepared but fallow.
 
-ffs stores discrete data items in a *list* of "records" (aka files) the active chunk.  The design ensures that, as each new file is written, the virgin area of flash immediately after the last programmed file is used.   Each file record uses a "file header" (see below).  The file header structure contains a status field which is used by ffs to support its integrity protection mechanism - more on this below.
+ffs stores discrete data items in a *list* of "records" (aka files) in the active chunk.  The design ensures that, as each new file is written, the virgin area of flash immediately after the last programmed file is used.   Each file record uses a "file header" (see below).  The file header structure contains a status field which is used by ffs to support its integrity protection mechanism - more on this below.
 
 When, due to increasing flash storage use, new write data cannot be entirely written within the current chunk, ffs swaps chunks: it copies every current file, and the new write data, into the "other" chunk, then makes that chunk the current one, then erases the old chunk.  The copy is non-destructively interruptible, because the old chunk stays current until every copy is in place.  A special file at the start of each chunk is used as a marker to indicate the status of the chunk: active or fallow.  The chunk markers uses the record's status field and operates in a similar manner to a user accessible file.
 
@@ -88,17 +88,17 @@ A new file is written in three discrete steps:
 
 1. A file header structure is generated in memory with the status field set to all `1`s, this keeps the field in the flash "unprogrammed" and indicates a `nascent` file.  The header's first CRC value, crc0, is calculated from the header up to (not including) the status field, and the data to be programmed (if any).  The header's two magic words are programmed on their own first (W2), then the whole header immediately followed by the data.  At this point the header's crc1 field has also been left as all `1`s
 
-2. Before programming, the file's newest valid record, i.e. the current copy, is found (W3).  Once the new record reads back intact (W9), *if* there is such a copy its status field is marked as `deprecated`, since there is now a stored nascent file which takes priority.  The deprecated status is written using all `0`s ensuring that file can't ever be returned to valid or nascent - that area of flash must be erased first.
+2. Before programming, the file's newest valid record, i.e. the current copy, is found (W3).  Once the new record reads back intact (W9), *if* there is such a copy its status field is marked as `deprecated`, just before the new record is made valid in step 3.  The deprecated status is written using all `0`s ensuring that file can't ever be returned to valid or nascent - that area of flash must be erased first.
 
-3. The new file's status field is set to valid.  The valid state is encoded as a mixture of `1`s and `0`s meaning it is unequivocably neither nascent or deprecated and can never become nascent without erasure.  At this point the crc1 value is calculated, using crc0 and the newly set valid status field.  The crc1 field is programmed into flash *first* and then, in a separate programming operation, the status field, "validating" the file storage location.  crc1 is the commit mark (W8): once crc1 is good and any status bit has been cleared, the file is valid.  An interruption while programming crc1 leaves the status at `0xff`, so the file is still nascent; an interruption while programming the status cannot turn a valid file back into a nascent one.
+3. The new file's status field is set to valid.  The valid state is encoded as a mixture of `1`s and `0`s meaning it is unequivocably neither nascent or deprecated and can never become nascent without erasure.  At this point the crc1 value is calculated, using crc0 and the newly set valid status field.  The crc1 field is programmed into flash *first* and then, in a separate programming operation, the status field, "validating" the file storage location.  crc1 is the commit mark (W8): once crc1 is good and the status has started moving to valid (a bit cleared, with all of `0x56`'s bits still set), the file is valid.  An interruption while programming crc1 leaves the status at `0xff`, so the file is still nascent; an interruption while programming the status cannot turn a valid file back into a nascent one.
 
 Note: Steps (2) and (3) above make use of the "Write more zeros" flash programming methodology see [Flash write page cache](#flash-write-page-cache) for implementation.
 
-This system design ensures there is only **one** identifiable copy of each unique file (based on file_id) in ffs flash at any one time.  If ffs initialisation finds a nascent file, or any other trace of an interrupted write, it moves every current file into the other, freshly erased, chunk (W5), keeping the newest record of each file as R4 describes. Deprecated files are ignored during file searches and are erased with their chunk.
+This system design ensures there is only **one** valid copy of each unique file (based on file_id) in the current chunk at any one time (R3).  If ffs initialisation finds a nascent file, or any other trace of an interrupted write, it moves every current file into the other chunk (W5), keeping the newest record of each file as R4 describes. Deprecated files are ignored during file searches and are erased with their chunk.
 
 If step (1) is interrupted, the partially written file fails its crc0 check and is ignored; it is erased with its chunk.  Note that a partially written file can contain erased (all `1`s) words, not least its unprogrammed crc1 field, so new files are only ever written where the *whole* remainder of the chunk is erased.
 
-Power loss *during* a flash programming operation can leave a status byte only partly programmed, i.e. with only some of the bits that were being cleared actually cleared.  Because status bits are only ever cleared (nascent `0xff` -> valid `0x56` -> deprecated `0x00`), the interrupted transition can always be identified: a status with all of the valid bits still set is moving to valid, while a status with only valid bits set is moving to deprecated.  Partly programmed bits may read back unreliably, so initialisation completes any interrupted deprecation by programming the status byte fully.
+Power loss *during* a flash programming operation can leave a status byte only partly programmed, i.e. with only some of the bits that were being cleared actually cleared.  Because status bits are only ever cleared (nascent `0xff` -> valid `0x56` -> deprecated `0x00`), an interrupted transition along that path can be identified: a status with all of the valid bits still set is moving to valid, while a status with only valid bits set is moving to deprecated.  A nascent record programmed straight to `0x00` (R5, R8) can instead read as nascent, or as damaged data, if that program is interrupted; for an abandoned write (R8), G2 allows either version.  Partly programmed bits may read back unreliably, so initialisation completes any interrupted deprecation by programming the status byte fully.
 
 Once a file header's crc0 check has passed, its status byte is interpreted as follows. crc1 is checked as if the status were `0x56`.
 
@@ -107,7 +107,7 @@ Once a file header's crc0 check has passed, its status byte is interpreted as fo
 | `0x56` | good | valid | |
 | All of `0x56`'s bits set, plus others (an interrupted validation) | good | valid | crc1 was complete before the status program started (W8) |
 | `0xff` | any | nascent | Validation not started, or crc1 interrupted |
-| `0x56`, or all of `0x56`'s bits set plus others | bad | nascent | crc1 interrupted, or not programmed by older firmware (W8) |
+| `0x56`, or all of `0x56`'s bits set plus others | bad | nascent | crc1 interrupted, or the header program interrupted by older firmware, which wrote the status and crc1 together (W8) |
 | `0x00` | any | deprecated | |
 | Only some of `0x56`'s bits set (an interrupted deprecation) | any | deprecated | Status programmed to `0x00` during initialisation |
 | Anything else | any | unexpected data | Ignored; erased with its chunk |
@@ -134,7 +134,7 @@ ffs assumes that a weak cell can only come from the one flash operation that the
   - a chunk swap that fails before the switch erases the target and runs once more, as the source is unchanged (W4);
   - when start-up cannot validate a chunk header in the nascent & nascent case (W7), the chunk's records are moved to the other chunk by a chunk swap. In the other C4 cases, `ffs_initialise()` returns the error.
 
-  If that fails too, the call returns `PICO_ERROR_IO`, and R8 decides which copy survives.
+  If that fails too, the call returns the error that stopped it; for `ffs_write()`, R8 decides which copy survives.
 
 Interrupted erases need no extra rule: a chunk's nascent header is only programmed after its erase completes, so an erase interrupted after it has changed anything leaves a damaged header, and C4 erases the chunk again. One interrupted before that leaves the header as it was, which C4 or W5 handles.
 
@@ -148,7 +148,7 @@ These are the rules the implementation must keep. Every change to ffs must be ch
 - **G2** If an `ffs_write()` or `ffs_delete()` fails or is interrupted, then after the next `ffs_initialise()` the file holds either what it held before that call or what that call would have left. Like every rule in this section, this assumes that the flash keeps what ffs has written and read back intact: a record damaged after that can leave its file absent (W4). A later successful `ffs_write()` or `ffs_delete()` of the same file always takes priority.
 - **G3** Every flash failure is reported. A call that hits one returns an error at that point and does nothing further that depends on it. `ffs_initialise()` either returns `PICO_OK` with every invariant below restored, or returns an error and leaves ffs uninitialised. The error identifies the kind of failure:
   - Flash contents that break these invariants and cannot be recovered, including a valid record that a chunk swap cannot read consistently (W4): `PICO_ERROR_INVALID_DATA`.
-  - A failed flash erase or program: the error code returned by `flash_safe_execute()`, passed through unchanged, or `PICO_ERROR_IO` if there is none, or if a read-back check failed twice (W9).
+  - A failed flash erase or program: the error code returned by `flash_safe_execute()`, passed through unchanged; or `PICO_ERROR_IO` if a read-back check failed twice (W9).
   - An erase or program that would fall outside the ffs area (G4): `PICO_ERROR_INVALID_ADDRESS`, and nothing is erased or programmed.
   - Files that do not fit: `PICO_ERROR_INSUFFICIENT_RESOURCES`. `flash_safe_execute()` can also return this code, so it does not always mean the files do not fit.
 - **G4** ffs never erases or programs flash outside the ffs area.
@@ -214,28 +214,32 @@ flowchart TD
 ```
 
 #### Chunk swap
-Used when a record does not fit (with a new record), and by start-up repairs (without one).
+Used by `ffs_write()` when a record does not fit, or cannot be written correctly in place (W9), with the new record; and by recovery, at start-up or after a flash error, without one.
 ```mermaid
 flowchart TD
-    A["Source: current chunk<br/>Target: other chunk"] --> B["Choose each file's last intact record (R4);<br/>none for the file being written"]
-    B --> C{"Target holds only<br/>its nascent header?"}
-    C -- no --> C1["Erase target, program its nascent header;<br/>check it, else erase and program again (W9)"] --> D
-    C -- yes --> D["Copy the next chosen record into target,<br/>keeping its original crc0 (W4)"]
+    A["Source: current chunk<br/>Target: other chunk"] --> C{"Target holds only<br/>its nascent header?"}
+    C -- no --> C1["Erase target, program its nascent header;<br/>check it, else erase and program again (W9)"] --> B
+    C1 -- "fails" --> Z
+    C -- yes --> B["Choose each file's last intact record (R4),<br/>a window of file IDs at a time;<br/>none for the file being written"]
+    B --> D["Copy the next chosen record into target,<br/>keeping its original crc0 (W4)"]
     D --> E{"Copy matches<br/>its crc0?"}
     E -- yes --> E1["Validate the copy (W9 check)"] --> F{"More files?"}
     E1 -- "fails" --> Z
     E -- "no, under 3 tries" --> E2["Deprecate the copy,<br/>read the source again"] --> D
     E -- "no, 3 tries" --> E3{"Chosen record nascent<br/>or deprecated?"}
     E3 -- yes --> E4["Copy the file's newest valid record<br/>instead, if it has one (R8)"] --> F
+    E4 -- "fails" --> Z
     E3 -- no --> Z
     F -- yes --> D
     F -- no --> G{"New record?"}
     G -- yes --> G1["Program the new record; check it,<br/>write it once more if bad (W9)"] --> H
+    G1 -- "fails" --> Z
     G -- no --> H["Deprecate the source chunk header (C2 step 3)"]
     H --> I["Program the whole target header again (W6),<br/>then validate it (C2 step 4)"]
     I --> J["Target is now the current chunk"]
     J --> K["Erase the source, program its<br/>nascent header (C2 step 5)"]
     K --> L(["Return PICO_OK"])
+    K -- "fails" --> KE(["Return the error;<br/>the target is already current"])
     Z{"Any failure before the switch:<br/>carrying a new record?"}
     Z -- yes --> Z1["Zero the target header's magic,<br/>so recovery keeps the source (R8)"] --> ZR
     Z -- no --> ZR{"A check failed twice (PICO_ERROR_IO),<br/>first time round?"}
@@ -251,7 +255,7 @@ flowchart TD
     B --> C{"A chunk header<br/>damaged?"}
     C -- yes --> C1["Erase that chunk, program its nascent header"] --> D
     C -- no --> D{"Pair of chunk headers (C4)"}
-    D -- "nascent, nascent" --> D1["Validate the chunk holding records,<br/>else the first (W7)"]
+    D -- "nascent, nascent" --> D1["Validate the second chunk if only it<br/>holds records, else the first (W7)"]
     D1 -- "header will not validate (W9)" --> D1S["Chunk swap with no new record<br/>(see Chunk swap)"] --> E
     D1 --> E
     D -- "valid, nascent" --> E
@@ -260,7 +264,7 @@ flowchart TD
     D2 -- "header will not validate (W9)" --> DY(["Return PICO_ERROR_IO"])
     D3 -- "header will not validate (W9)" --> DY
     D -- "valid, valid<br/>or deprecated, deprecated" --> DX(["Return PICO_ERROR_INVALID_DATA; erase nothing"])
-    E{"Evidence of an interrupted program? (W5)<br/>a nascent record, damaged data,<br/>two valid copies of a file,<br/>or anything in the other chunk"}
+    E{"Evidence of an interrupted program? (W5)<br/>a nascent record, damaged data,<br/>an erased gap before the last programmed byte,<br/>two valid copies of a file,<br/>or anything in the other chunk"}
     E -- yes --> F["Chunk swap with no new record<br/>(see Chunk swap)"] --> G
     E -- no --> G(["Ready: if nothing needed repair,<br/>nothing was programmed or erased"])
 ```
@@ -301,7 +305,7 @@ Please note: Before commencing file operations, ffs *must* be initialised by cal
 
 If an `ffs_write()` or `ffs_delete()` call fails, other than for a bad argument or a file that cannot fit, the next ffs call first repeats this recovery from the flash contents before doing its own work. If the recovery fails, that call returns the error instead.
 
-### `ffsgen` Generating a initial filing system
+### `ffsgen` Generating an initial filing system
 Many systems will require some "pre-programmed" configuration data to be present in flash when the system is first booted.  The `ffsgen` tool will construct and write a binary object file from a *list* of file IDs and their respective source files contained, in a config file.
 
 For details of `ffsgen` build and operation, please see: [README_ffsgen.md](../../../tools/ffsgen/README_ffsgen.md)
@@ -330,9 +334,7 @@ A suitable entry in a partition table entry would be:
 ```
 Self evidently, the other partition(s) allocated for code and/or other data storage must be dimensioned to allow for (at least) size of the above partition to be added to the partition table to allow them all to fit in flash memory.
 
-### RP2040
-
-RP2040 Linker segment
+#### RP2040
 
 Because there is no flash partitioning mechanism on RP2040, the location and size of the ffs area in flash must be known at build time - it can *not* be discovered at run time.
 
