@@ -1039,11 +1039,17 @@ function(pico_create_ffs_blob_uf2 TARGET)
         list(APPEND picotool_args "--offset" "${FFS_OFFSET}")
     endif()
 
+    # The blob covers both chunks of the ffs area, so loading it also erases the second
+    if (NOT FFS_CHUNK_SIZE)
+        set(FFS_CHUNK_SIZE 4096)
+    endif()
+    math(EXPR FFS_AREA_SIZE "${FFS_CHUNK_SIZE} * 2")
+
     pico_init_ffsgen()
     pico_init_picotool()
     if (ffsgen_FOUND AND picotool_FOUND)
         add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}.bin
-            COMMAND ffsgen ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}.txt ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}.bin ${FFS_CHUNKSIZE}
+            COMMAND ffsgen ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}.txt ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}.bin ${FFS_CHUNK_SIZE} ${FFS_AREA_SIZE}
             DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}.txt ${FILES}
             VERBATIM)
 

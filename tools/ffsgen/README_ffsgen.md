@@ -31,7 +31,7 @@ The resulting `ffsgen` executable will be placed in the `build/` sub-directory. 
 ### Invocation
 
 ```
-ffsgen <config_file> <output_file> [chunk_size]
+ffsgen <config_file> <output_file> [chunk_size [area_size]]
 ```
 
 | Argument | Description |
@@ -39,6 +39,7 @@ ffsgen <config_file> <output_file> [chunk_size]
 | `config_file` | Path to the text configuration file describing the files to include (see below). |
 | `output_file` | Path for the binary output blob.  This file must be programmed at the start of the (otherwise erased) ffs flash area. |
 | `chunk_size`  | *Optional.*  Size of one ffs chunk in bytes.  Should be an integer multiple of the flash sector size (4096 bytes on all Pico boards) — `ffsgen` will warn, but still proceed, if it is not.  Defaults to 4096 bytes if omitted. |
+| `area_size`   | *Optional.*  Size of the whole ffs area, a whole number of chunks.  The output is padded with `0xFF` to this size, so that programming it also erases the rest of the area. |
 
 ### Configuration file format
 
@@ -64,7 +65,7 @@ Lines beginning with `#` are treated as comments and ignored.  A minimal example
 
 ### Output
 
-`ffsgen` writes a single binary file of exactly `chunk_size` bytes (default: 4096 bytes), pre-filled with `0xFF` (the unprogrammed flash value) and then populated with the ffs chunk header followed by the specified files in the order they appear in the configuration file.
+`ffsgen` writes a single binary file of exactly `chunk_size` bytes (default: 4096 bytes), or `area_size` bytes if given, pre-filled with `0xFF` (the unprogrammed flash value) and then populated with the ffs chunk header followed by the specified files in the order they appear in the configuration file.
 
 The output file is intended to be programmed directly into flash at the start of the ffs storage area, before the application is first run.  It can be concatenated with other firmware images (application binary, Wi-Fi firmware, etc.) and programmed in a single step using `picotool` or similar.
 
@@ -72,7 +73,7 @@ The output file is intended to be programmed directly into flash at the start of
 
 ### Notes
 
-- The output represents only **one** ffs chunk.  At runtime, ffs manages two chunks internally; the second chunk starts as virgin (erased) flash and is prepared automatically by ffs on first use.
+- Without `area_size`, the output represents only **one** ffs chunk.  At runtime, ffs manages two chunks internally; the second chunk starts as virgin (erased) flash and is prepared automatically by ffs on first use.
 - If the accumulated file data (including file headers and alignment padding) will not fit within a single chunk, `ffsgen` will report an error and no output file will be written.
 - The `chunk_size` supplied to `ffsgen` must match the chunk size that will be used at runtime, which is half the total flash area allocated to ffs.
 

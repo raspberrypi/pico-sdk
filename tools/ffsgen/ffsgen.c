@@ -180,6 +180,7 @@ int main(int argc, char *argv[]) {
 
     ffsgen.chunk_size = FFSGEN_EXPECTED_SECTOR_SIZE;
     ffsgen.chunk_mem = NULL;
+    uint area_size = 0;
 
     FILE *fp_config = NULL;
     FILE *fp_output = NULL;
@@ -188,8 +189,8 @@ int main(int argc, char *argv[]) {
 
     printf("ffs femto filing system blob builder tool, %s\n", FFSGEN_VERSION);
 
-    if (argc != 3 && argc != 4) {
-        printf("usage: %s <config_file> <output_file> [chunk_size]\n", argv[0]);
+    if (argc < 3 || argc > 5) {
+        printf("usage: %s <config_file> <output_file> [chunk_size [area_size]]\n", argv[0]);
         printf("where <config_file> contains *1* line per input file of the form 'ID filename':\n");
         printf("# Lines starting with a '#' are ignored and can be used for comments\n");
         printf("0 file.txt\n");
@@ -203,7 +204,7 @@ int main(int argc, char *argv[]) {
         return -1;
     }
 
-    if (argc == 4) {
+    if (argc >= 4) {
         if (1 != sscanf(argv[3], "%i", &ffsgen.chunk_size)) {
             printf("Bad chunk_size value, type '%s' for usage\n", argv[0]);
             return -1;
@@ -215,6 +216,11 @@ int main(int argc, char *argv[]) {
     }
     else {
         printf("info - defaulting the chunk size to %i bytes\n", ffsgen.chunk_size);
+    }
+
+    if (argc == 5 && (sscanf(argv[4], "%i", &area_size) != 1 || area_size % ffsgen.chunk_size != 0)) {
+        printf("error - area_size '%s' must be a whole number of %i byte chunks\n", argv[4], ffsgen.chunk_size);
+        return -1;
     }
 
     if (NULL == (ffsgen.chunk_mem = malloc(ffsgen.chunk_size))) {
@@ -253,6 +259,16 @@ int main(int argc, char *argv[]) {
         }
         else {
             printf("error - failed to write data to '%s', returned: %li\n", argv[2], wr_result);
+            ret_error = -1;
+        }
+    }
+
+    // Pad to the whole ffs area with erased flash, so that programming the output also erases it
+    memset(ffsgen.chunk_mem, 0xFF, ffsgen.chunk_size);
+    for (uint written = ffsgen.chunk_size; !ret_error && written < area_size; written += ffsgen.chunk_size) {
+        if (fwrite(ffsgen.chunk_mem, 1, ffsgen.chunk_size, fp_output) != ffsgen.chunk_size) {
+            printf("error - failed to pad '%s' to %i bytes\n", argv[2], area_size);
+            ret_error = -1;
         }
     }
 
