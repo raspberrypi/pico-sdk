@@ -26,7 +26,7 @@
 static const char *g_client_id;
 static const char *g_serial_number;
 static char *g_active_auth_token;
-static uint8_t g_ota_workarea[PICO_FLASH_IMAGE_WORKAREA_SIZE];
+static uint8_t g_ota_workarea[PICO_FLASH_IMAGE_WORKAREA_SIZE] __attribute__((aligned (4)));
 
 #if defined(RPI_CONNECT_DEVICE_IDENTITY_PRIVKEY_HEX)
 static int hex_to_bytes(const char *hex, unsigned char *out, size_t out_len) {
