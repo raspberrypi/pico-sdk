@@ -115,7 +115,7 @@ git_repository(
 git_repository(
     name = "btstack",
     build_file = "//src/rp2_common/pico_btstack:btstack.BUILD",
-    commit = "eb0bb8b5ea6d234ccb940313b47f7a5c3b4e20ec",  # keep-in-sync-with-submodule: lib/btstack
+    commit = "f0484ef7b86bcf03472ec4f5fa9477e56b987da8",  # keep-in-sync-with-submodule: lib/btstack
     remote = "https://github.com/bluekitchen/btstack.git",
 )
 
