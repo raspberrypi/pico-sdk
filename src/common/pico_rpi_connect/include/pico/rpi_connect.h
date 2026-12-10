@@ -330,7 +330,11 @@ char *rpi_connect_device_identity_exchange(
 /*! \brief Async download data callback: receives each chunk; NULL data + 0 len signals completion
  *  \ingroup pico_rpi_connect
  */
+#ifdef __ZEPHYR__
+typedef int (*rpi_connect_download_callback_t)(const void *data, size_t data_len, void *arg, size_t content_len);
+#else
 typedef int (*rpi_connect_download_callback_t)(const void *data, size_t data_len, void *arg);
+#endif
 
 /*! \brief Async download error callback: HTTP code, or -1 for connection errors
  *  \ingroup pico_rpi_connect
@@ -387,6 +391,8 @@ void rpi_connect_download_stop(rpi_connect_download_context_t *context);
  *         (e.g. chunked transfer encoding) or the headers have not yet arrived
  */
 size_t rpi_connect_download_content_length(rpi_connect_download_context_t *context);
+
+int rpi_connect_connect(void);
 
 #ifdef __cplusplus
 }

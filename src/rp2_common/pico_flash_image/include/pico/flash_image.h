@@ -18,7 +18,7 @@ extern "C" {
 // module's internal operation. Off by default as it may conflict with the app.
 // #define DBG_PIO_UART_OUTPUT_GPIO        16
 
-#ifdef DBG_PIO_UART_OUTPUT_GPIO
+#if defined(DBG_PIO_UART_OUTPUT_GPIO) && !defined(__ZEPHYR__)
 extern void flashlog_printf(const char *fmt, ...)  __attribute__ ((format (gnu_printf, 1, 2)));
 #define FIMG_DEBUG_PRINTF(...)          flashlog_printf(__VA_ARGS__)
 
