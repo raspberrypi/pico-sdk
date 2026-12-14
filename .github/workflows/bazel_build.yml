@@ -14,11 +14,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Get Bazel
-        uses: bazel-contrib/setup-bazel@0.9.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           # Avoid downloading Bazel every time.
           bazelisk-cache: true
@@ -28,16 +29,17 @@ jobs:
           repository-cache: true
       # Only needed to drive the presbumit scripts.
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
-          python-version: '3.10'
+          python-version: '3.x'
       - name: Fetch latest Picotool
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           repository: raspberrypi/picotool
           ref: develop
           fetch-depth: 0
           path: lib/picotool
+          persist-credentials: false
       - name: Full Bazel build with develop Picotool
         run: python3 tools/run_all_bazel_checks.py --program=build --picotool-dir=lib/picotool
       # Checks that the current BCR-requested version of Picotool builds.
@@ -47,11 +49,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Get Bazel
-        uses: bazel-contrib/setup-bazel@0.9.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           # Avoid downloading Bazel every time.
           bazelisk-cache: true
@@ -61,16 +64,17 @@ jobs:
           repository-cache: true
       # Only needed to drive the presbumit scripts.
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
-          python-version: '3.10'
+          python-version: '3.x'
       - name: Fetch latest Picotool
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           repository: raspberrypi/picotool
           ref: develop
           fetch-depth: 0
           path: lib/picotool
+          persist-credentials: false
       - name: Other Bazel checks
         run: python3 tools/run_all_bazel_checks.py --program=other --picotool-dir=lib/picotool
 
@@ -78,26 +82,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Get Bazel
-        uses: bazel-contrib/setup-bazel@0.9.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-cache: true
           disk-cache: ${{ github.workflow }}-bazel9
           repository-cache: true
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
-          python-version: '3.10'
+          python-version: '3.x'
       - name: Fetch latest Picotool
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           repository: raspberrypi/picotool
           ref: develop
           fetch-depth: 0
           path: lib/picotool
+          persist-credentials: false
       - name: Full Bazel build with Bazel 9
         env:
           # Use the latest released 9.x version
