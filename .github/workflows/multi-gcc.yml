@@ -22,7 +22,9 @@ jobs:
         rm -rf "${{ github.workspace }}"
         mkdir -p "${{ github.workspace }}"
     - name: Checkout repo
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
     - name: Check RISCV GCC 16.1.0 gives cpu=hazard3-rp2350
       if: ${{ !cancelled() }}
       shell: bash
@@ -60,7 +62,9 @@ jobs:
         rm -rf "${{ github.workspace }}"
         mkdir -p "${{ github.workspace }}"
     - name: Checkout repo
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
     - name: Checkout submodules
       run: git submodule update --init
     - name: Host Release
@@ -117,7 +121,9 @@ jobs:
         rm -rf "${{ github.workspace }}"
         mkdir -p "${{ github.workspace }}"
     - name: Checkout repo
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
     - name: Checkout submodules
       run: git submodule update --init
     - name: GCC 8.2.1 Debug Pico W
