@@ -47,6 +47,7 @@ if (EXISTS ${PICO_CYW43_DRIVER_PATH}/${CYW43_DRIVER_TEST_FILE})
     pico_add_library(cyw43_driver_picow NOFLAG)
     target_sources(cyw43_driver_picow INTERFACE
             ${CMAKE_CURRENT_LIST_DIR}/cyw43_bus_pio_spi.c
+            ${CMAKE_CURRENT_LIST_DIR}/cyw43_bus_spi_common.c
             )
     pico_generate_pio_header(cyw43_driver_picow ${CMAKE_CURRENT_LIST_DIR}/cyw43_bus_pio_spi.pio)
     pico_mirrored_target_link_libraries(cyw43_driver_picow INTERFACE
