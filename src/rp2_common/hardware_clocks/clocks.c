@@ -147,6 +147,7 @@ bool clock_configure(clock_handle_t clock, uint32_t src, uint32_t auxsrc, uint32
     if (!has_frac_divider(clock)) {
         uint32_t int_bits = clock_div_int_bits[clock];
         if (int_bits == 0) {
+            invalid_params_if(HARDWARE_CLOCKS, src_freq != freq);
             div = 0;
             actual_freq = src_freq;
         } else {
@@ -192,6 +193,7 @@ bool clock_configure_mhz(clock_handle_t clock, uint32_t src, uint32_t auxsrc, ui
     if (!has_frac_divider(clock)) {
         uint32_t int_bits = clock_div_int_bits[clock];
         if (int_bits == 0) {
+            invalid_params_if(HARDWARE_CLOCKS, src_freq_mhz != freq_mhz);
             div = 0;
             actual_freq = src_freq_mhz * MHZ;
         } else {
