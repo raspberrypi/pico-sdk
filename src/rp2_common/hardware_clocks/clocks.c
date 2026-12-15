@@ -30,39 +30,50 @@ static inline bool has_glitchless_mux(clock_handle_t clock) {
     return clock == clk_sys || clock == clk_ref;
 }
 
-static const uint8_t clock_div_int_bits[CLK_COUNT] = {
-    REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT0_DIV_INT), // CLK_GPOUT0
-    REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT1_DIV_INT), // CLK_GPOUT1
-    REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT2_DIV_INT), // CLK_GPOUT2
-    REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT3_DIV_INT), // CLK_GPOUT3
-    REG_FIELD_WIDTH(CLOCKS_CLK_REF_DIV_INT),    // CLK_REF
-    REG_FIELD_WIDTH(CLOCKS_CLK_SYS_DIV_INT),    // CLK_SYS
+static inline uint8_t get_integer_divider_width(clock_handle_t clock) {
+    static const uint8_t clock_div_int_bits[CLK_COUNT] = {
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT0_DIV_INT), // CLK_GPOUT0
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT1_DIV_INT), // CLK_GPOUT1
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT2_DIV_INT), // CLK_GPOUT2
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT3_DIV_INT), // CLK_GPOUT3
+        REG_FIELD_WIDTH(CLOCKS_CLK_REF_DIV_INT),    // CLK_REF
+        REG_FIELD_WIDTH(CLOCKS_CLK_SYS_DIV_INT),    // CLK_SYS
 #ifdef CLOCKS_CLK_PERI_DIV_INT_BITS
-    REG_FIELD_WIDTH(CLOCKS_CLK_PERI_DIV_INT),   // CLK_PERI
+        REG_FIELD_WIDTH(CLOCKS_CLK_PERI_DIV_INT),   // CLK_PERI
 #else
-    0,                                          // CLK_PERI (no divider)
+        0,                                          // CLK_PERI (no divider)
 #endif
 #if HAS_HSTX
-    REG_FIELD_WIDTH(CLOCKS_CLK_HSTX_DIV_INT),   // CLK_HSTX
+        REG_FIELD_WIDTH(CLOCKS_CLK_HSTX_DIV_INT),   // CLK_HSTX
 #endif
-    REG_FIELD_WIDTH(CLOCKS_CLK_USB_DIV_INT),    // CLK_USB
-    REG_FIELD_WIDTH(CLOCKS_CLK_ADC_DIV_INT),    // CLK_ADC
+        REG_FIELD_WIDTH(CLOCKS_CLK_USB_DIV_INT),    // CLK_USB
+        REG_FIELD_WIDTH(CLOCKS_CLK_ADC_DIV_INT),    // CLK_ADC
 #if HAS_RP2040_RTC
-    REG_FIELD_WIDTH(CLOCKS_CLK_RTC_DIV_INT),    // CLK_RTC
+        REG_FIELD_WIDTH(CLOCKS_CLK_RTC_DIV_INT),    // CLK_RTC
 #endif
-};
+    };
+    return clock_div_int_bits[clock];
+}
 
-static inline bool has_frac_divider(clock_handle_t clock) {
-    return ((
-        (1u << clk_gpout0) |
-        (1u << clk_gpout1) |
-        (1u << clk_gpout2) |
-        (1u << clk_gpout3) |
-        (1u << clk_sys)
-#if HAS_RP2040_RTC
-        | (1u << clk_rtc)
+static inline uint8_t get_fractional_divider_width(clock_handle_t clock) {
+    static const uint8_t clock_div_frac_bits[CLK_COUNT] = {
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT0_DIV_FRAC), // CLK_GPOUT0
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT1_DIV_FRAC), // CLK_GPOUT1
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT2_DIV_FRAC), // CLK_GPOUT2
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT3_DIV_FRAC), // CLK_GPOUT3
+        0,                                           // CLK_REF
+        REG_FIELD_WIDTH(CLOCKS_CLK_SYS_DIV_FRAC),    // CLK_SYS
+        0,                                           // CLK_PERI
+#if HAS_HSTX
+        0,                                           // CLK_HSTX
 #endif
-    ) & (1u << clock)) != 0;
+        0,                                           // CLK_USB
+        0,                                           // CLK_ADC
+#if HAS_RP2040_RTC
+        REG_FIELD_WIDTH(CLOCKS_CLK_RTC_DIV_FRAC),    // CLK_RTC
+#endif
+    };
+    return clock_div_frac_bits[clock];
 }
 
 void clock_stop(clock_handle_t clock) {
@@ -75,7 +86,7 @@ void clock_stop(clock_handle_t clock) {
 static void clock_configure_internal(clock_handle_t clock, uint32_t src, uint32_t auxsrc, uint32_t actual_freq, uint32_t div) {
     clock_hw_t *clock_hw = &clocks_hw->clk[clock];
 
-    if (clock_div_int_bits[clock] > 0) {
+    if (get_integer_divider_width(clock) > 0) {
         // If increasing divisor, set divisor before source. Otherwise set source
         // before divisor. This avoids a momentary overspeed when e.g. switching
         // to a faster source and increasing divisor to compensate.
@@ -128,7 +139,7 @@ static void clock_configure_internal(clock_handle_t clock, uint32_t src, uint32_
     // all other clocks have the ENABLE bit in the same position.
     hw_set_bits(&clock_hw->ctrl, CLOCKS_CLK_GPOUT0_CTRL_ENABLE_BITS);
 
-    if (clock_div_int_bits[clock] > 0) {
+    if (get_integer_divider_width(clock) > 0) {
         // Now that the source is configured, we can trust that the user-supplied
         // divisor is a safe value.
         clock_hw->div = div;
@@ -144,8 +155,8 @@ bool clock_configure(clock_handle_t clock, uint32_t src, uint32_t auxsrc, uint32
         return false;
 
     uint32_t div, actual_freq;
-    if (!has_frac_divider(clock)) {
-        uint32_t int_bits = clock_div_int_bits[clock];
+    if (get_fractional_divider_width(clock) == 0) {
+        uint32_t int_bits = get_integer_divider_width(clock);
         if (int_bits == 0) {
             invalid_params_if(HARDWARE_CLOCKS, src_freq != freq);
             div = 0;
@@ -190,8 +201,8 @@ bool clock_configure_mhz(clock_handle_t clock, uint32_t src, uint32_t auxsrc, ui
         return false;
 
     uint32_t div, actual_freq;
-    if (!has_frac_divider(clock)) {
-        uint32_t int_bits = clock_div_int_bits[clock];
+    if (get_fractional_divider_width(clock) == 0) {
+        uint32_t int_bits = get_integer_divider_width(clock);
         if (int_bits == 0) {
             invalid_params_if(HARDWARE_CLOCKS, src_freq_mhz != freq_mhz);
             div = 0;
@@ -227,7 +238,7 @@ bool clock_configure_mhz(clock_handle_t clock, uint32_t src, uint32_t auxsrc, ui
 }
 
 void clock_configure_int_divider(clock_handle_t clock, uint32_t src, uint32_t auxsrc, uint32_t src_freq, uint32_t int_divider) {
-    uint32_t int_bits = clock_div_int_bits[clock];
+    uint32_t int_bits = get_integer_divider_width(clock);
     uint32_t max_div = 1u << int_bits;
     invalid_params_if(HARDWARE_CLOCKS, int_divider == 0 || int_divider > max_div);
     uint32_t div = (int_divider == max_div) ? 0 : (int_divider << CLOCKS_CLK_GPOUT0_DIV_INT_LSB);
