@@ -478,6 +478,55 @@ static inline int rom_set_bootrom_stack(bootrom_stack_t *stack) {
 }
 #endif
 
+#ifdef __riscv
+
+// PICO_CONFIG: PICO_BOOTROM_RISCV_CALL_STACK_SIZE, Size in bytes of the bootrom stack that the bootrom wrappers (those which need a larger stack than the bootrom default) supply on RISC-V for the duration of the call (on the caller stack) unless the application has set one at least as big with rom_set_bootrom_stack already. 0 to supply none, type=int, default=768, group=pico_bootrom
+#ifndef PICO_BOOTROM_RISCV_CALL_STACK_SIZE
+#define PICO_BOOTROM_RISCV_CALL_STACK_SIZE 768
+#endif
+
+// On RISC-V the bootrom runs most of its API as emulated Arm code, on a stack of its own which is
+// only 264 bytes per core unless one has been set with rom_set_bootrom_stack(). Some functions need
+// more (rom_get_uf2_target_partition about 480 bytes, rom_pick_ab_partition about 376): overflowing
+// it makes the bootrom trap, so the call never returns. These two helpers supply `stack` around such
+// a call, unless the application has set one at least as big.
+//
+// Returns true if `stack` was installed, in which case it now holds the previous values (the
+// application's smaller stack, or none) for _rom_riscv_bigger_callstack_exit() to put back.
+static inline bool _rom_riscv_bigger_callstack_enter(bootrom_stack_t *stack) {
+    uint32_t size = stack->size;
+    if (rom_set_bootrom_stack(stack) != BOOTROM_OK) {
+        return false; // not allowed now (e.g. called from within a bootrom call)
+    }
+    if (stack->base && stack->size >= size) {
+        // the application had set one at least as big: put it back, and use that
+        rom_set_bootrom_stack(stack);
+        return false;
+    }
+    return true;
+}
+
+static inline void _rom_riscv_bigger_callstack_exit(bootrom_stack_t *stack, bool installed) {
+    if (installed) {
+        rom_set_bootrom_stack(stack);
+    }
+}
+
+#if PICO_BOOTROM_RISCV_CALL_STACK_SIZE
+#define _ROM_RISCV_BIGGER_CALLSTACK_ENTER() \
+    uint32_t _rom_bigger_callstack_mem[(PICO_BOOTROM_RISCV_CALL_STACK_SIZE + 3) / 4]; \
+    bootrom_stack_t _rom_bigger_callstack = { .base = _rom_bigger_callstack_mem, .size = sizeof(_rom_bigger_callstack_mem) }; \
+    bool _rom_bigger_callstack_installed = _rom_riscv_bigger_callstack_enter(&_rom_bigger_callstack)
+#define _ROM_RISCV_BIGGER_CALLSTACK_EXIT() _rom_riscv_bigger_callstack_exit(&_rom_bigger_callstack, _rom_bigger_callstack_installed)
+#endif // PICO_BOOTROM_RISCV_CALL_STACK_SIZE
+#endif // __riscv
+
+#ifndef _ROM_RISCV_BIGGER_CALLSTACK_ENTER
+// Arm, or none configured: nothing to supply
+#define _ROM_RISCV_BIGGER_CALLSTACK_ENTER() ((void)0)
+#define _ROM_RISCV_BIGGER_CALLSTACK_EXIT() ((void)0)
+#endif
+
 /*!
  * \brief Reboot using the watchdog
  * \ingroup pico_bootrom
@@ -808,7 +857,9 @@ static inline int rom_pick_ab_partition(uint8_t *workarea_base, uint32_t workare
     rom_pick_ab_partition_fn func = (rom_pick_ab_partition_fn) rom_func_lookup_inline(ROM_FUNC_PICK_AB_PARTITION);
     if (!bootrom_try_acquire_lock(BOOTROM_LOCK_SHA_256))
         return BOOTROM_ERROR_LOCK_REQUIRED;
+    _ROM_RISCV_BIGGER_CALLSTACK_ENTER();
     int rc = func(workarea_base, workarea_size, partition_a_num, flash_update_boot_window_base);
+    _ROM_RISCV_BIGGER_CALLSTACK_EXIT();
     bootrom_release_lock(BOOTROM_LOCK_SHA_256);
     return rc;
 }
@@ -878,7 +929,9 @@ static inline int rom_get_uf2_target_partition(uint8_t *workarea_base, uint32_t 
     rom_get_uf2_target_partition_fn func = (rom_get_uf2_target_partition_fn) rom_func_lookup_inline(ROM_FUNC_GET_UF2_TARGET_PARTITION);
     if (!bootrom_try_acquire_lock(BOOTROM_LOCK_SHA_256))
         return BOOTROM_ERROR_LOCK_REQUIRED;
+    _ROM_RISCV_BIGGER_CALLSTACK_ENTER();
     int rc = func(workarea_base, workarea_size, family_id, partition_out);
+    _ROM_RISCV_BIGGER_CALLSTACK_EXIT();
     bootrom_release_lock(BOOTROM_LOCK_SHA_256);
     return rc;
 }
