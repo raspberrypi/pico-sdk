@@ -255,6 +255,7 @@ typedef SW_SPIN_LOCK_TYPE spin_lock_t;
     pico_default_asm_volatile(                                              \
         "stlb %0, [%1]\n"                                                   \
         : : "r" (zero), "r" (lock)                                          \
+        : "memory"                                                          \
     );                                                                      \
     })
 #elif __riscv
