@@ -134,7 +134,7 @@ static inline void adc_select_input(uint input) {
  * \endif
  */
 static inline uint adc_get_selected_input(void) {
-    return (adc_hw->cs & ADC_CS_AINSEL_BITS) >> ADC_CS_AINSEL_LSB;
+    return EXTRACT_REG_FIELD(adc_hw->cs, ADC_CS_AINSEL);
 }
 
 /*! \brief  Round Robin sampling selector
@@ -252,7 +252,7 @@ static inline bool adc_fifo_is_empty(void) {
  * This function will return how many samples are currently present.
  */
 static inline uint8_t adc_fifo_get_level(void) {
-    return (adc_hw->fcs & ADC_FCS_LEVEL_BITS) >> ADC_FCS_LEVEL_LSB;
+    return EXTRACT_REG_FIELD(adc_hw->fcs, ADC_FCS_LEVEL);
 }
 
 /*! \brief Get ADC result from FIFO

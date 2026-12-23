@@ -28,8 +28,7 @@ static raw_irq_mask_type_t raw_irq_mask[NUM_CORES];
 int gpio_get_pad(uint gpio) {
     check_gpio_param(gpio);
     hw_set_bits(&pads_bank0_hw->io[gpio], PADS_BANK0_GPIO0_IE_BITS);
-    return (io_bank0_hw->io[gpio].status & IO_BANK0_GPIO0_STATUS_INFROMPAD_BITS)
-            >> IO_BANK0_GPIO0_STATUS_INFROMPAD_LSB;
+    return EXTRACT_REG_FIELD(io_bank0_hw->io[gpio].status, IO_BANK0_GPIO0_STATUS_INFROMPAD);
 }
 
 /// \tag::gpio_set_function[]
@@ -55,7 +54,7 @@ void gpio_set_function(uint gpio, gpio_function_t fn) {
 
 gpio_function_t gpio_get_function(uint gpio) {
     check_gpio_param(gpio);
-    return (gpio_function_t) ((io_bank0_hw->io[gpio].ctrl & IO_BANK0_GPIO0_CTRL_FUNCSEL_BITS) >> IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB);
+    return (gpio_function_t)EXTRACT_REG_FIELD(io_bank0_hw->io[gpio].ctrl, IO_BANK0_GPIO0_CTRL_FUNCSEL);
 }
 
 // Note that, on RP2040, setting both pulls enables a "bus keep" function,
@@ -127,9 +126,7 @@ void gpio_set_slew_rate(uint gpio, enum gpio_slew_rate slew) {
 
 enum gpio_slew_rate gpio_get_slew_rate(uint gpio) {
     check_gpio_param(gpio);
-    return (enum gpio_slew_rate)((pads_bank0_hw->io[gpio]
-                                  & PADS_BANK0_GPIO0_SLEWFAST_BITS)
-            >> PADS_BANK0_GPIO0_SLEWFAST_LSB);
+    return (enum gpio_slew_rate)EXTRACT_REG_FIELD(pads_bank0_hw->io[gpio], PADS_BANK0_GPIO0_SLEWFAST);
 }
 
 
@@ -145,9 +142,7 @@ void gpio_set_drive_strength(uint gpio, enum gpio_drive_strength drive) {
 
 enum gpio_drive_strength gpio_get_drive_strength(uint gpio) {
     check_gpio_param(gpio);
-    return (enum gpio_drive_strength)((pads_bank0_hw->io[gpio]
-                                       & PADS_BANK0_GPIO0_DRIVE_BITS)
-            >> PADS_BANK0_GPIO0_DRIVE_LSB);
+    return (enum gpio_drive_strength)EXTRACT_REG_FIELD(pads_bank0_hw->io[gpio], PADS_BANK0_GPIO0_DRIVE);
 }
 
 static void gpio_default_irq_handler(void) {
