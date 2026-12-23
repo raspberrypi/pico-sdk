@@ -126,6 +126,7 @@ endif()
 target_compile_options(kitchen_sink_options INTERFACE
         -Wall
         -Wextra
+        -Wformat # which test/CMakeLists.txt turns off
         #        -pedantic
 
         -Wnull-dereference

@@ -29,7 +29,7 @@ void __printflike(1, 0) handle_panic(const char *magic1, ...)
     va_list args;
     va_start(args, magic1);
     printf("checking early vaargs...\n");
-    int magic2 = va_arg(args, int);
+    uint magic2 = va_arg(args, uint);
     if (magic2 != MAGIC2) {
         printf("magic2 (%08x) != 0x%08x\n", magic2, MAGIC2);
         goto done;

@@ -12,7 +12,7 @@
 
 PICOTEST_MODULE_NAME("pico_async_context_test", "pico_async_context_test test harness");
 
-static void at_time_worker_fn(async_context_t *context, async_at_time_worker_t *worker) {
+static void at_time_worker_fn(__unused async_context_t *context, async_at_time_worker_t *worker) {
     worker->user_data = (void*)true;
 }
 static async_at_time_worker_t at_time_worker = { .do_work = at_time_worker_fn };

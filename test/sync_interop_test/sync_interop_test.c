@@ -590,7 +590,6 @@ static void d1_9_bare_wfe_pattern(void) {
         return;
     }
     uint32_t waits = agent_wait_count();
-    bool slept = agent_slept();
     agent_run(AGENT_MUTEX_EXIT, 0, 1000);
     bool polled = waits > MAX_BLOCKING_WAITS;
     char sc_note[56] = "";
@@ -1115,7 +1114,7 @@ static void d2_10_subtick_deadline(void) {
  * changes its mapping this case will quietly describe the wrong thing - it reports the
  * mapping it used so that is at least visible in the log.
  */
-static uint alias_bit_of(uint lock_num) {
+static __unused uint alias_bit_of(uint lock_num) {
 #if INTEROP_HAVE_FREERTOS && ( configTICK_TYPE_WIDTH_IN_BITS == TICK_TYPE_WIDTH_16_BITS )
     return lock_num & 0x7u;
 #else
@@ -1224,7 +1223,7 @@ static void d3_1_sleep_accuracy_ms(void) {
     }
 }
 
-static volatile int64_t bg_sleeper_worst;
+static __unused volatile int64_t bg_sleeper_worst;
 
 static void d3_2_concurrent_sleepers(void) {
 #if !INTEROP_HAS_SCHEDULER
@@ -1380,7 +1379,7 @@ static int64_t release_twice_alarm(alarm_id_t id, void *ud) {
 
 /* Run by waiter B as its first act, so the releases are timed from B's own execution. */
 static volatile uint32_t d1_10_offset_us;
-static void d1_10_arm_releases(void) {
+static __unused void d1_10_arm_releases(void) {
     local_alarm_in_us(d1_10_offset_us, release_twice_alarm);
 }
 

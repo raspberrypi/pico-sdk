@@ -34,7 +34,7 @@ int64_t wake_up_gpio(__unused alarm_id_t id, __unused void *param) {
     return 0;
 }
 
-void gpio_callback(uint gpio, uint32_t events) {
+void gpio_callback(__unused uint gpio, uint32_t events) {
     if (events & GPIO_IRQ_EDGE_RISE) {
         wakeup_time_ms = to_ms_since_boot(get_absolute_time());
         printf("Woke up at %dms\n", wakeup_time_ms);
