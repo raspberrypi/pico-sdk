@@ -39,7 +39,7 @@ void rp2040_usb_device_enumeration_fix(void) {
 }
 
 static inline uint8_t hw_line_state(void) {
-    return (usb_hw->sie_status & USB_SIE_STATUS_LINE_STATE_BITS) >> USB_SIE_STATUS_LINE_STATE_LSB;
+    return EXTRACT_REG_FIELD(usb_hw->sie_status, USB_SIE_STATUS_LINE_STATE);
 }
 
 int64_t hw_enumeration_fix_wait_se0_callback(__unused alarm_id_t id, __unused void *user_data) {
