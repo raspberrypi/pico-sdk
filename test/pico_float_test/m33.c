@@ -39,7 +39,7 @@ extern ui64 sqrt_fast(ui64);
 #define m33cf_dsqrt_fast sqrt_fast
 #endif
 
-static void checkf(ui32 r,ui32 t) {
+static __attribute__((unused)) void checkf(ui32 r,ui32 t) {
     static int n=0;
     if(r!=t) {
         printf("M33CF test F%d: expected %08x got %08x\n",n,t,r);

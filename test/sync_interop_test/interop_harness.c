@@ -51,8 +51,7 @@ void harness_record(const char *id, result_kind_t kind, const char *fmt, ...) {
     if (result_count < MAX_RESULTS) {
         results[result_count].id = id;
         results[result_count].kind = kind;
-        strncpy(results[result_count].detail, detail, sizeof(results[0].detail) - 1);
-        results[result_count].detail[sizeof(results[0].detail) - 1] = 0;
+        snprintf(results[result_count].detail, sizeof(results[0].detail), "%s", detail);
         result_count++;
     }
 }

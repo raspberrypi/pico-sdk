@@ -23,7 +23,7 @@ static void deadlock_test_core1(void) {
 
 static volatile bool deadlock_test_irq_called;
 
-static int64_t deadlock_test_alarm(alarm_id_t id, void *param) {
+static int64_t deadlock_test_alarm(__unused alarm_id_t id, __unused void *param) {
     static int foo;
     printf("Here is a printf from the IRQ %d\n", ++foo);
     deadlock_test_irq_called = true;

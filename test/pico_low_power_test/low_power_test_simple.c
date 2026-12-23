@@ -6,7 +6,7 @@
 
 #include "low_power_test_common.h"
 
-bool repeater(repeating_timer_t *timer) {
+bool repeater(__unused repeating_timer_t *timer) {
     printf("  Repeating timer at %dms\n", to_ms_since_boot(get_absolute_time()));
     status_led_set_state(!status_led_get_state());
     return true;

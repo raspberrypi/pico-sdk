@@ -166,7 +166,7 @@ static inline int dispo2(double x) {
     return ix==0;
 }
 
-static inline double dnan_or(double x) {
+static inline double dnan_or(__unused double x) {
 #if PICO_DOUBLE_PROPAGATE_NANS
     return NAN;
 #else

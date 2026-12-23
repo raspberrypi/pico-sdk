@@ -163,7 +163,7 @@ static inline int fispo2(float x) {
     return ix==0;
 }
 
-static inline float fnan_or(float x) {
+static inline float fnan_or(__unused float x) {
 #if PICO_FLOAT_PROPAGATE_NANS
     return NANF;
 #else
