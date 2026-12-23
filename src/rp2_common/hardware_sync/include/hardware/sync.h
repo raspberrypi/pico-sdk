@@ -146,7 +146,7 @@ void __wfi(void);
  */
 __force_inline static void __dmb(void) {
 #ifdef __riscv
-    __asm volatile ("fence rw, rw" : : : "memory");
+    __asm volatile ("fence iorw, iorw" : : : "memory");
 #else
     pico_default_asm_volatile ("dmb" : : : "memory");
 #endif
@@ -161,7 +161,7 @@ __force_inline static void __dmb(void) {
  */
 __force_inline static void __dsb(void) {
 #ifdef __riscv
-    __asm volatile ("fence rw, rw" : : : "memory");
+    __asm volatile ("fence iorw, iorw" : : : "memory");
 #else
     pico_default_asm_volatile ("dsb" : : : "memory");
 #endif
