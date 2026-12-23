@@ -1037,7 +1037,7 @@ void plat_init(void) {
 }
 
 static void (*baseline_body)(void);
-static void baseline_body_trampoline(void) { baseline_body(); }
+static __unused void baseline_body_trampoline(void) { baseline_body(); }
 
 void plat_run(void (*body)(void)) {
 #if INTEROP_TESTS_ON_CORE == 1

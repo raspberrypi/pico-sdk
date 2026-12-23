@@ -20,7 +20,7 @@ struct interrupt_state {
 } interrupt_states[NUM_PWM_SLICES] = {0};
 
 void on_pwm_wrap() {
-    for (int pwm = 0; pwm < NUM_PWM_SLICES; pwm++) {
+    for (uint pwm = 0; pwm < NUM_PWM_SLICES; pwm++) {
         // See if this pwm, is the one that fired.
         if (pwm_get_irq_status_mask() & (1 << pwm)) {
             // Clear the interrupt flag that brought us here
@@ -51,7 +51,7 @@ int main() {
     pwm_config_set_wrap(&config, 0x1234);
 
     PICOTEST_START_SECTION("PWM config init tests");
-        for (int pwm = 0; pwm < NUM_PWM_SLICES; pwm++) {
+        for (uint pwm = 0; pwm < NUM_PWM_SLICES; pwm++) {
             pwm_slice_hw_t *slice = &pwm_hw->slice[pwm];
 
             pwm_init(pwm, &config, false);
@@ -72,9 +72,9 @@ int main() {
     // Need to test the SDK APIs do the right thing
 
     PICOTEST_START_SECTION("PWM SDK API tests");
-        for (int pwm = 0; pwm < NUM_PWM_SLICES; pwm++) {
+        for (uint pwm = 0; pwm < NUM_PWM_SLICES; pwm++) {
             pwm_slice_hw_t *slice = &pwm_hw->slice[pwm];
-            int v = 100 + pwm * 10;
+            uint v = 100 + pwm * 10;
 
             pwm_set_wrap(pwm, v);
             PICOTEST_CHECK_CHANNEL(pwm, slice->top == v, "pwm_set_wrap() failed to set register");
@@ -84,8 +84,8 @@ int main() {
                                    "pwm_set_both_levels() failed to set register");
 
             float divider = 100.5;
-            int i = (int16_t) divider;
-            int f = (int8_t) ((divider - i) * 16);
+            uint i = (uint) divider;
+            uint f = (uint) ((divider - i) * 16);
             pwm_set_clkdiv(pwm, divider);
             PICOTEST_CHECK_CHANNEL(pwm, slice->div == (i << 4 | f), "pwm_set_clkdiv() failed to set register");
 
@@ -94,11 +94,11 @@ int main() {
             PICOTEST_CHECK_CHANNEL(pwm, slice->div == (i << 4 | f),
                                    "pwm_set_clkdiv_int_frac() failed to set register");
 
-            int c = 1234;
+            uint c = 1234;
             pwm_set_counter(pwm, c);
             PICOTEST_CHECK_CHANNEL(pwm, slice->ctr == c, "pwm_set_counter() failed to set register");
 
-            int cc = pwm_get_counter(pwm);
+            uint cc = pwm_get_counter(pwm);
             PICOTEST_CHECK_CHANNEL(pwm, slice->ctr == cc && cc == c, "pwm_get_counter() failed to get register");
 
             pwm_set_output_polarity(pwm, false, false);
@@ -124,7 +124,7 @@ int main() {
             pwm_set_phase_correct(pwm, false);
             PICOTEST_CHECK_CHANNEL(pwm, !(slice->csr & PWM_CH0_CSR_PH_CORRECT_BITS), "pwm_set_phase_correct(F)");
 
-            for (int m = PWM_DIV_FREE_RUNNING; m <= PWM_DIV_B_FALLING; m++) {
+            for (uint m = PWM_DIV_FREE_RUNNING; m <= PWM_DIV_B_FALLING; m++) {
                 pwm_set_clkdiv_mode(pwm, m);
                 PICOTEST_CHECK_CHANNEL(pwm, ((slice->csr & PWM_CH0_CSR_DIVMODE_BITS) >> PWM_CH0_CSR_DIVMODE_LSB) == m,
                                        "pwm_set_clkdiv_mode");
@@ -143,7 +143,7 @@ int main() {
         // This give about 40 per second on Picoboard
         pwm_config_set_clkdiv(&config, 50);
 
-        for (int pwm = 0; pwm < NUM_PWM_SLICES; pwm++) {
+        for (uint pwm = 0; pwm < NUM_PWM_SLICES; pwm++) {
             pwm_init(pwm, &config, false);
             pwm_clear_irq(pwm);
             pwm_set_irq_enabled(pwm, true);
@@ -153,9 +153,8 @@ int main() {
         pwm_set_mask_enabled((1 << NUM_PWM_SLICES) - 1);
         sleep_ms(1000);
 
-        int err = 0;
 
-        for (int p = 0; p < NUM_PWM_SLICES; p++) {
+        for (uint p = 0; p < NUM_PWM_SLICES; p++) {
             PICOTEST_CHECK_CHANNEL(p, interrupt_states[p].count != 0, "No interrupts detected from PWM\n");
         }
 

@@ -13,7 +13,8 @@
 #endif
 #define test_assert(x) ({ if (!(x)) { printf("Assertion failed: ");puts(#x);printf("  at " __FILE__ ":%d\n", __LINE__); stop(); } })
 #define test_checkf(x, expected, msg) ({ if ((x) != (expected)) { printf("  %s: %f != %f\n", msg, x, expected); stop(); } })
-#define test_checki(x, expected, msg) ({ if ((x) != (expected)) { printf("  %s: %d != %d\n", msg, x, expected); stop(); } })
+// compared as 64 bits, so that x must be signed
+#define test_checki(x, expected, msg) ({ if ((int64_t)(x) != (int64_t)(expected)) { printf("  %s: %lld != %lld\n", msg, (int64_t)(x), (int64_t)(expected)); stop(); } })
 #define test_checku(x, expected, msg) ({ if ((uint32_t)(x) != (uint32_t)(expected)) { printf("  %s: %u != %u\n", msg, x, expected); stop(); } })
 #define test_checki64(x, expected, msg) ({ if ((x) != (expected)) { printf("  %s: %lld != %lld\n", msg, (int64_t)(x), (int64_t)(expected)); stop(); } })
 #define test_checku64(x, expected, msg) ({ if ((uint64_t)(x) != (uint64_t)(expected)) { printf("  %s: %llu != %llu\n", msg, (uint64_t)(x), (uint64_t)(expected)); stop(); } })
@@ -28,8 +29,8 @@ static inline float ufix2float_8(uint32_t m) { return ufix2float(m, 8); }
 static inline float ufix2float_16(uint32_t m) { return ufix2float(m, 16); }
 static inline float ufix2float_24(uint32_t m) { return ufix2float(m, 24); }
 
-static inline int32_t float2fix_12(float f) { return float2fix(f, 12); }
-static inline uint32_t float2ufix_12(float f) { return float2ufix(f, 12); }
+static __unused inline int32_t float2fix_12(float f) { return float2fix(f, 12); }
+static __unused inline uint32_t float2ufix_12(float f) { return float2ufix(f, 12); }
 #endif
 
 #if LIB_PICO_FLOAT_COMPILER || defined(__riscv)
@@ -68,43 +69,43 @@ float make_negative_denormal_float(void) {
 }
 
 #if LIB_PICO_FLOAT_PICO_VFP
-float __attribute__((naked)) call_int2float(int32_t i) {
+float __attribute__((naked)) call_int2float(__unused int32_t i) {
     pico_default_asm_volatile("b int2float");
 }
 
-float __attribute__((naked)) call_uint2float(uint32_t u) {
+float __attribute__((naked)) call_uint2float(__unused uint32_t u) {
     pico_default_asm_volatile("b uint2float");
 }
 
-int32_t __attribute__((naked)) call_float2int_z(float f) {
+int32_t __attribute__((naked)) call_float2int_z(__unused float f) {
     pico_default_asm_volatile("b float2int_z");
 }
 
-uint32_t __attribute__((naked)) call_float2uint_z(float f) {
+uint32_t __attribute__((naked)) call_float2uint_z(__unused float f) {
     pico_default_asm_volatile("b float2uint_z");
 }
 
-float __attribute__((naked)) call_fix2float(int32_t i, uint32_t n) {
+float __attribute__((naked)) call_fix2float(__unused int32_t i, __unused uint32_t n) {
     pico_default_asm_volatile("b fix2float");
 }
 
-float __attribute__((naked)) call_ufix2float(uint32_t u, uint32_t n) {
+float __attribute__((naked)) call_ufix2float(__unused uint32_t u, __unused uint32_t n) {
     pico_default_asm_volatile("b ufix2float");
 }
 
-int32_t __attribute__((naked)) call_float2fix(float f, uint32_t n) {
+int32_t __attribute__((naked)) call_float2fix(__unused float f, __unused uint32_t n) {
     pico_default_asm_volatile("b float2fix");
 }
 
-uint32_t __attribute__((naked)) call_float2ufix(float f, uint32_t n) {
+uint32_t __attribute__((naked)) call_float2ufix(__unused float f, __unused uint32_t n) {
     pico_default_asm_volatile("b float2ufix");
 }
 
-int32_t __attribute__((naked)) call_float2fix_z(float f, uint32_t n) {
+int32_t __attribute__((naked)) call_float2fix_z(__unused float f, __unused uint32_t n) {
     pico_default_asm_volatile("b float2fix_z");
 }
 
-uint32_t __attribute__((naked)) call_float2ufix_z(float f, uint32_t n) {
+uint32_t __attribute__((naked)) call_float2ufix_z(__unused float f, __unused uint32_t n) {
     pico_default_asm_volatile("b float2ufix_z");
 }
 #endif
@@ -204,7 +205,7 @@ int test() {
     union {
         uint32_t u;
         float f;
-    } u32f;
+    } __unused u32f;
 
 #if PICO_FLOAT_HAS_FIX32_TO_FLOAT_CONVERSIONS
     printf("fix2float\n");

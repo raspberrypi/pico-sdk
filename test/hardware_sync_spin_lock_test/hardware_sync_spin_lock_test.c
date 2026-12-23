@@ -24,8 +24,8 @@ static const uint ITERATIONS = 0x40000;
 
 void prepare_clear_counters(void) {
 	__mem_fence_acquire();
-	for (int i = 0; i < NUM_SPIN_LOCKS; ++i) {
-		for (int j = 0; j < NUM_CORES; ++j) {
+	for (uint i = 0; i < NUM_SPIN_LOCKS; ++i) {
+		for (uint j = 0; j < NUM_CORES; ++j) {
 			counter_local[j][i] = 0;
 		}
 		counter_shared[i] = 0;
@@ -37,9 +37,9 @@ bool check_counter_sums(void) {
 	__mem_fence_acquire();
 	bool all_ok = true;
 	uint full_sum = 0;
-	for (int i = 0; i < NUM_SPIN_LOCKS; ++i) {
+	for (uint i = 0; i < NUM_SPIN_LOCKS; ++i) {
 		uint per_lock_sum = 0;
-		for (int j = 0; j < NUM_CORES; ++j) {
+		for (uint j = 0; j < NUM_CORES; ++j) {
 			per_lock_sum += counter_local[j][i];
 			if (counter_local[j][i] > ITERATIONS) {
 				printf("Impossible local counter value %d on core %d: %08x (max %08x)\n",
@@ -429,7 +429,7 @@ int main() {
 	printf(">>> Finished test: remote spin lock traffic probe\n");
 #endif
 
-	for (int i = 0; i < count_of(tests); ++i) {
+	for (uint i = 0; i < count_of(tests); ++i) {
 		const test_t *t = &tests[i];
 		printf(">>> Starting test: %s\n", t->name);
 		spin_locks_reset();

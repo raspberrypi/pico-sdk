@@ -24,7 +24,7 @@ volatile bool done;
 
 //#define DOUBLE_ONLY 1
 
-bool timer_callback(repeating_timer_t *t) {
+bool timer_callback(__unused repeating_timer_t *t) {
     count[0]++;
     static int z;
 #if !DOUBLE_ONLY
@@ -78,7 +78,6 @@ void test_irq_handler0() {
     count[1]++;
     dma_hw->ints0 |= 1u;
     static uint z;
-    static uint dz;
     for (int i=0; i<80;i++) {
 #if !DOUBLE_ONLY
         z += 31;
@@ -237,7 +236,6 @@ void test_nesting() {
 }
 
 void test_unsafe_32() {
-    int count_local=0;
     absolute_time_t end = delayed_by_ms(get_absolute_time(), 2000);
     uint z = 0;
     while (!time_reached(end)) {
@@ -275,7 +273,6 @@ void test_unsafe_32() {
                 FAILED();
             }
         }
-        count_local++;
     }
 }
 

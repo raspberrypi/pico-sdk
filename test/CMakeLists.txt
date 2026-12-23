@@ -1,3 +1,12 @@
+# Every test below is built with these. kitchen_sink adds to them, with -Werror.
+add_compile_options(-Wall -Wextra
+        -Wno-format # int != int32_t as far as the compiler is concerned because gcc has int32_t as long int
+        )
+if (NOT PICO_ON_DEVICE)
+    # the host's hardware libraries are mostly stubs
+    add_compile_options(-Wno-unused-parameter)
+endif()
+
 add_subdirectory(pico_test)
 
 set_directory_properties(PROPERTIES PICO_ALLOW_EXAMPLE_KEYS 1)

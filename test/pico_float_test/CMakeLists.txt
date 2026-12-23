@@ -5,6 +5,10 @@ endif()
 
 PROJECT(pico_float_test)
 
+# they time operations whose results they do not use
+set_source_files_properties(float_benchmark.c double_benchmark.c PROPERTIES
+        COMPILE_OPTIONS "-Wno-unused-variable;-Wno-unused-parameter")
+
 set(FLOAT_TYPES "")
 set(DOUBLE_TYPES "")
 foreach (TYPE IN ITEMS compiler pico pico_vfp pico_dcp)

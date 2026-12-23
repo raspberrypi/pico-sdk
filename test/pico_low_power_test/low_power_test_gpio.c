@@ -6,7 +6,7 @@
 
 #include "low_power_test_common.h"
 
-bool repeater(repeating_timer_t *timer) {
+bool repeater(__unused repeating_timer_t *timer) {
     if (aon_timer_is_running()) {
         printf("  Repeating timer at %dms (aon: %dms)\n", to_ms_since_boot(get_absolute_time()), to_ms_since_boot(aon_timer_get_absolute_time()));
     } else {
@@ -74,7 +74,7 @@ int main() {
     printf("Waiting %d seconds\n", SLEEP_TIME_S); // so we can see some repeat printfs
     busy_wait_ms(SLEEP_TIME_MS);
 
-    int ret;
+    __unused int ret;
 
     printf("Going to sleep until GPIO wakeup\n");
 

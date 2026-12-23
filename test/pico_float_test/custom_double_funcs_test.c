@@ -13,7 +13,8 @@
 #endif
 #define test_assert(x) ({ if (!(x)) { printf("Assertion failed: ");puts(#x);printf("  at " __FILE__ ":%d\n", __LINE__); stop(); } })
 #define test_checkd(x, expected, msg) ({ if ((x) != (expected)) { printf("  %s: %f != %f\n", msg, x, expected); stop(); } })
-#define test_checki(x, expected, msg) ({ if ((x) != (expected)) { printf("  %s: %d != %d\n", msg, x, expected); stop(); } })
+// compared as 64 bits, so that x must be signed
+#define test_checki(x, expected, msg) ({ if ((int64_t)(x) != (int64_t)(expected)) { printf("  %s: %lld != %lld\n", msg, (int64_t)(x), (int64_t)(expected)); stop(); } })
 #define test_checku(x, expected, msg) ({ if ((uint32_t)(x) != (uint32_t)(expected)) { printf("  %s: %u != %u\n", msg, x, expected); stop(); } })
 #define test_checki64(x, expected, msg) ({ if ((x) != (expected)) { printf("  %s: %lld != %lld\n", msg, (int64_t)(x), (int64_t)(expected)); stop(); } })
 #define test_checku64(x, expected, msg) ({ if ((uint64_t)(x) != (uint64_t)(expected)) { printf("  %s: %llu != %llu\n", msg, (uint64_t)(x), (uint64_t)(expected)); stop(); } })
@@ -23,15 +24,15 @@
 static inline double fix2double_8(int32_t m) { return fix2double(m, 8); }
 static inline double fix2double_16(int32_t m) { return fix2double(m, 16); }
 static inline double fix2double_24(int32_t m) { return fix2double(m, 24); }
-static inline double fix2double_32(int32_t m) { return fix2double(m, 32); }
+static __unused inline double fix2double_32(int32_t m) { return fix2double(m, 32); }
 
 static inline double ufix2double_8(uint32_t m) { return ufix2double(m, 8); }
 static inline double ufix2double_16(uint32_t m) { return ufix2double(m, 16); }
 static inline double ufix2double_24(uint32_t m) { return ufix2double(m, 24); }
-static inline double ufix2double_32(uint32_t m) { return ufix2double(m, 32); }
+static __unused inline double ufix2double_32(uint32_t m) { return ufix2double(m, 32); }
 
-static inline int32_t double2fix_12(double d) { return double2fix(d, 12); }
-static inline uint32_t double2ufix_12(double d) { return double2ufix(d, 12); }
+static __unused inline int32_t double2fix_12(double d) { return double2fix(d, 12); }
+static __unused inline uint32_t double2ufix_12(double d) { return double2ufix(d, 12); }
 #endif
 
 #if LIB_PICO_DOUBLE_COMPILER || defined(__riscv)

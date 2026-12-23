@@ -116,7 +116,7 @@ void core1_entry() {
 
 void trigger_dma(void) {
     int dat[8];
-    for (int i = 0; i < count_of(dat); i++) {
+    for (uint i = 0; i < count_of(dat); i++) {
         int chan = dma_claim_unused_channel(true);
         dma_channel_config c = dma_channel_get_default_config(chan);
         channel_config_set_transfer_data_size(&c, DMA_SIZE_32);
@@ -128,7 +128,7 @@ void trigger_dma(void) {
         dma_channel_configure(chan, &c, (uint32_t*)to, (uint32_t*)from, dma_encode_transfer_count(size), true);
         dat[i] = chan;
     }
-    for (int i = 0; i < count_of(dat); i++) {
+    for (uint i = 0; i < count_of(dat); i++) {
         dma_channel_unclaim(dat[i]);
     }
 }
@@ -186,8 +186,8 @@ int main(void) {
     hw_clear_bits(&busctrl_hw->priority, BUSCTRL_BUS_PRIORITY_PROC0_BITS);
 
     PICOTEST_START_SECTION("test_func");
-    int test_func_xip_cycles = 0;
-    int test_func_sram_cycles = 0;
+    __unused int test_func_xip_cycles = 0;
+    __unused int test_func_sram_cycles = 0;
     for (int i = 0; i < 5; i++) {
         printf("running... %d\n", i);
         trigger_dma();

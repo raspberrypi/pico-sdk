@@ -144,8 +144,6 @@ int test_dcmplt_ge(double a, double b, int expected) {
 int test__aeabi_cdcmple(double a, double b, int expected) {
     int32_t cpsr_value = call_apsr_d(a, b, __aeabi_cdcmple);
     int32_t r_cpsr_value = call_apsr_d(b, a, __aeabi_cdrcmple);
-    int32_t cpsr_value2 = call_apsr_d(b, a, __aeabi_cdcmple);
-    int32_t r_cpsr_value2 = call_apsr_d(a, b, __aeabi_cdrcmple);
 
     if (cpsr_value != r_cpsr_value) {
         printf("error: __aeabi_cdcmple(%f, %f) != __aeabi_cdrcmple(%f, %f)\n", a, b, b, a);
@@ -492,20 +490,20 @@ int main() {
             for (int i = 1; i < 4; i++) {
                 char buf[4];
                 sprintf(buf, "%d", i);
-                float f0 = -nanf(buf);
-                double d0 = -nan(buf);
+                union { float f; uint32_t u; } f0 = { .f = -nanf(buf) }, f;
+                union { double d; uint64_t u; } d0 = { .d = -nan(buf) }, d;
                 // hmm nanf/nan seem to ignore payload
-                *(uint64_t *) &d0 |= i;
-                *(uint32_t *) &f0 |= i;
+                d0.u |= i;
+                f0.u |= i;
                 if (j) {
                     // try without top bit set
-                    *(uint64_t *) &d0 &= ~0x0008000000000000ull;
-                    *(uint32_t *) &f0 &= ~0x00400000u;
+                    d0.u &= ~0x0008000000000000ull;
+                    f0.u &= ~0x00400000u;
                 }
-                float f = (float) d0;
-                double d = (double) f0;
-                printf("f2d %f %08"PRIx32" -> %g %016"PRIx64"\n", f0, *(uint32_t *) &f0, d, *(uint64_t *) &d);
-                printf("d2f %f %016"PRIx64" -> %f %08"PRIx32"\n", d0, *(uint64_t *) &d0, f, *(uint32_t *) &f);
+                f.f = (float) d0.d;
+                d.d = (double) f0.f;
+                printf("f2d %f %08"PRIx32" -> %g %016"PRIx64"\n", f0.f, f0.u, d.d, d.u);
+                printf("d2f %f %016"PRIx64" -> %f %08"PRIx32"\n", d0.d, d0.u, f.f, f.u);
             }
         }
     }

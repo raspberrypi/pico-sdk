@@ -223,6 +223,7 @@ if __name__ == "__main__":
                 line = line.strip()
                 # strip trailing comments
                 line = re.sub(r"\s*//.*$", "", line)
+                line = re.sub(r"\b__unused\s+", "", line)
                 if line:
                     if m := re.match(r"^(\w+) ((\w+)2(\w+))\(([^\)]+)\);$", line):
                         return_type = m.group(1)
@@ -306,6 +307,7 @@ if __name__ == "__main__":
                 line = line.strip()
                 # strip trailing comments
                 line = re.sub(r"\s*//.*$", "", line)
+                line = re.sub(r"\b__unused\s+", "", line)
                 if line:
                     if m := re.match(r"^#define (test_check(\w+))\(", line):
                         test_macro = m.group(1)
