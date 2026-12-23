@@ -137,4 +137,6 @@
 
 #define REG_FIELD_WIDTH(f) (f ## _MSB + 1 - f ## _LSB)
 
+#define EXTRACT_REG_FIELD(reg, field) ((((reg) & field ## _BITS)) >> field ## _LSB)
+
 #endif

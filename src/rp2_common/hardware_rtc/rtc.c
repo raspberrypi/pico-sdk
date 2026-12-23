@@ -94,13 +94,13 @@ bool rtc_get_datetime(datetime_t *t) {
     uint32_t rtc_0 = rtc_hw->rtc_0;
     uint32_t rtc_1 = rtc_hw->rtc_1;
 
-    t->dotw  = (int8_t) ((rtc_0 & RTC_RTC_0_DOTW_BITS ) >> RTC_RTC_0_DOTW_LSB);
-    t->hour  = (int8_t) ((rtc_0 & RTC_RTC_0_HOUR_BITS ) >> RTC_RTC_0_HOUR_LSB);
-    t->min   = (int8_t) ((rtc_0 & RTC_RTC_0_MIN_BITS  ) >> RTC_RTC_0_MIN_LSB);
-    t->sec   = (int8_t) ((rtc_0 & RTC_RTC_0_SEC_BITS  ) >> RTC_RTC_0_SEC_LSB);
-    t->year  = (int16_t) ((rtc_1 & RTC_RTC_1_YEAR_BITS ) >> RTC_RTC_1_YEAR_LSB);
-    t->month = (int8_t) ((rtc_1 & RTC_RTC_1_MONTH_BITS) >> RTC_RTC_1_MONTH_LSB);
-    t->day   = (int8_t) ((rtc_1 & RTC_RTC_1_DAY_BITS  ) >> RTC_RTC_1_DAY_LSB);
+    t->dotw  = (int8_t)EXTRACT_REG_FIELD(rtc_0, RTC_RTC_0_DOTW);
+    t->hour  = (int8_t)EXTRACT_REG_FIELD(rtc_0, RTC_RTC_0_HOUR);
+    t->min   = (int8_t)EXTRACT_REG_FIELD(rtc_0, RTC_RTC_0_MIN);
+    t->sec   = (int8_t)EXTRACT_REG_FIELD(rtc_0, RTC_RTC_0_SEC);
+    t->year  = (int16_t)EXTRACT_REG_FIELD(rtc_1, RTC_RTC_1_YEAR);
+    t->month = (int8_t)EXTRACT_REG_FIELD(rtc_1, RTC_RTC_1_MONTH);
+    t->day   = (int8_t)EXTRACT_REG_FIELD(rtc_1, RTC_RTC_1_DAY);
 
     return true;
 }

@@ -14,11 +14,11 @@
 uint8_t rp2040_chip_version(void) {
     // First register of sysinfo is chip id
     uint32_t chip_id = *((io_ro_32*)(SYSINFO_BASE + SYSINFO_CHIP_ID_OFFSET));
-    uint32_t __unused manufacturer = chip_id & SYSINFO_CHIP_ID_MANUFACTURER_BITS;
-    uint32_t __unused part = (chip_id & SYSINFO_CHIP_ID_PART_BITS) >> SYSINFO_CHIP_ID_PART_LSB;
+    uint32_t __unused manufacturer = EXTRACT_REG_FIELD(chip_id, SYSINFO_CHIP_ID_MANUFACTURER);
+    uint32_t __unused part = EXTRACT_REG_FIELD(chip_id, SYSINFO_CHIP_ID_PART);
     assert(manufacturer == MANUFACTURER_RPI);
     assert(part == PART_RP2);
     // Version 1 == B0/B1
-    uint version = (chip_id & SYSINFO_CHIP_ID_REVISION_BITS) >> SYSINFO_CHIP_ID_REVISION_LSB;
+    uint version = EXTRACT_REG_FIELD(chip_id, SYSINFO_CHIP_ID_REVISION);
     return (uint8_t)version;
 }

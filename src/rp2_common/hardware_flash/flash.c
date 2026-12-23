@@ -410,12 +410,12 @@ flash_devinfo_size_t __no_inline_not_in_flash_func(flash_devinfo_get_cs_size)(ui
         }
 #else
         return (flash_devinfo_size_t) (
-            (*devinfo & OTP_DATA_FLASH_DEVINFO_CS0_SIZE_BITS) >> OTP_DATA_FLASH_DEVINFO_CS0_SIZE_LSB
+            EXTRACT_REG_FIELD(*devinfo, OTP_DATA_FLASH_DEVINFO_CS0_SIZE)
         );
 #endif
     } else {
         return (flash_devinfo_size_t) (
-            (*devinfo & OTP_DATA_FLASH_DEVINFO_CS1_SIZE_BITS) >> OTP_DATA_FLASH_DEVINFO_CS1_SIZE_LSB
+            EXTRACT_REG_FIELD(*devinfo, OTP_DATA_FLASH_DEVINFO_CS1_SIZE)
         );
     }
 }
@@ -445,7 +445,7 @@ void flash_devinfo_set_d8h_erase_supported(bool supported) {
 uint flash_devinfo_get_cs_gpio(uint cs) {
     invalid_params_if(HARDWARE_FLASH, cs != 1);
     (void)cs;
-    return (*flash_devinfo_ptr() & OTP_DATA_FLASH_DEVINFO_CS1_GPIO_BITS) >> OTP_DATA_FLASH_DEVINFO_CS1_GPIO_LSB;
+    return EXTRACT_REG_FIELD(*flash_devinfo_ptr(), OTP_DATA_FLASH_DEVINFO_CS1_GPIO);
 }
 
 void flash_devinfo_set_cs_gpio(uint cs, uint gpio) {
