@@ -287,6 +287,7 @@ bool stdio_usb_deinit(void) {
     }
 
     irq_set_enabled(low_priority_irq_num, false);
+    irq_remove_handler(low_priority_irq_num, low_priority_worker_irq);
     user_irq_unclaim(low_priority_irq_num);
 #endif
     return rc;
