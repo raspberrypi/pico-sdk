@@ -216,7 +216,8 @@ int powman_set_power_state(powman_power_state state) {
 
         // Clk pow is slow so can take a few clk_pow cycles for waiting to turn up
         for (int i = 0; i < 500; i++) {
-            if (powman_hw->state & POWMAN_STATE_WAITING_BITS) {
+            // WAITING is cleared and CHANGING is set as soon as the power down starts
+            if (powman_hw->state & (POWMAN_STATE_WAITING_BITS | POWMAN_STATE_CHANGING_BITS)) {
                 return PICO_OK;
             }
         }
