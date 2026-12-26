@@ -183,9 +183,12 @@ void program::finalize() {
     if (mov_status.type != mov_status_type::unspecified) {
         uint n = mov_status.n->resolve(*this);
         if (mov_status.type == mov_status_type::irq_set) {
+            if (!pio_version) throw syntax_error(mov_status.n->location, "PIO version 1 is required for '.mov_status irq set'");
             if (n > 7) throw syntax_error(mov_status.n->location, "irq number should be >= 0 and <= 7");
             mov_status.final_n = mov_status.param * 8 + n;
         } else {
+            // STATUS_N is 4 bits on PIO version 0
+            if (!pio_version && n > 15) throw syntax_error(mov_status.n->location, "fifo depth should be >= 0 and <= 15 for PIO version 0");
             if (n > 31) throw syntax_error(mov_status.n->location, "fifo depth should be >= 0 and <= 31");
             mov_status.final_n = n;
         }
