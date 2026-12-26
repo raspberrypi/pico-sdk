@@ -181,6 +181,11 @@ void program::add_lang_opt(std::string lang, std::string name, std::string value
 void program::finalize() {
     if (mov_status.type != mov_status_type::unspecified) {
         uint n = mov_status.n->resolve(*this);
+        if (!pio_version) {
+            // PIO v0 has no IRQ selector and only four bits for EXECCTRL.STATUS_N.
+            if (mov_status.type == mov_status_type::irq_set) throw syntax_error(mov_status.n->location, "PIO version 1 is required for '.mov_status irq'");
+            if (n > 15) throw syntax_error(mov_status.n->location, "fifo depth should be >= 0 and <= 15");
+        }
         if (mov_status.type == mov_status_type::irq_set) {
             if (n > 7) throw syntax_error(mov_status.n->location, "irq number should be >= 0 and <= 7");
             mov_status.final_n = mov_status.param * 8 + n;
