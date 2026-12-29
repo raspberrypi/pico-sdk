@@ -1143,7 +1143,7 @@ static inline void pio_set_sm_mask_enabled(PIO pio, uint32_t mask, bool enabled)
  * \param pio The PIO instance; e.g. \ref pio0, \ref pio1 etc.
  * \param mask_prev bit mask of state machine indexes to modify the enabled state of, in the next-lower numbered PIO instance
  * \param mask bit mask of state machine indexes to modify the enabled state of, in this PIO instance
- * \param mask bit mask of state machine indexes to modify the enabled state of, in the next-higher numbered PIO instance
+ * \param mask_next bit mask of state machine indexes to modify the enabled state of, in the next-higher numbered PIO instance
  * \param enabled true to enable the state machines; false to disable
  */
 static inline void pio_set_sm_multi_mask_enabled(PIO pio, uint32_t mask_prev, uint32_t mask, uint32_t mask_next, bool enabled) {
