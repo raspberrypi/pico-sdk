@@ -30,6 +30,52 @@ static inline bool has_glitchless_mux(clock_handle_t clock) {
     return clock == clk_sys || clock == clk_ref;
 }
 
+static inline uint8_t get_integer_divider_width(clock_handle_t clock) {
+    static const uint8_t clock_div_int_bits[CLK_COUNT] = {
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT0_DIV_INT), // CLK_GPOUT0
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT1_DIV_INT), // CLK_GPOUT1
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT2_DIV_INT), // CLK_GPOUT2
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT3_DIV_INT), // CLK_GPOUT3
+        REG_FIELD_WIDTH(CLOCKS_CLK_REF_DIV_INT),    // CLK_REF
+        REG_FIELD_WIDTH(CLOCKS_CLK_SYS_DIV_INT),    // CLK_SYS
+#ifdef CLOCKS_CLK_PERI_DIV_INT_BITS
+        REG_FIELD_WIDTH(CLOCKS_CLK_PERI_DIV_INT),   // CLK_PERI
+#else
+        0,                                          // CLK_PERI (no divider)
+#endif
+#if HAS_HSTX
+        REG_FIELD_WIDTH(CLOCKS_CLK_HSTX_DIV_INT),   // CLK_HSTX
+#endif
+        REG_FIELD_WIDTH(CLOCKS_CLK_USB_DIV_INT),    // CLK_USB
+        REG_FIELD_WIDTH(CLOCKS_CLK_ADC_DIV_INT),    // CLK_ADC
+#if HAS_RP2040_RTC
+        REG_FIELD_WIDTH(CLOCKS_CLK_RTC_DIV_INT),    // CLK_RTC
+#endif
+    };
+    return clock_div_int_bits[clock];
+}
+
+static inline uint8_t get_fractional_divider_width(clock_handle_t clock) {
+    static const uint8_t clock_div_frac_bits[CLK_COUNT] = {
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT0_DIV_FRAC), // CLK_GPOUT0
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT1_DIV_FRAC), // CLK_GPOUT1
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT2_DIV_FRAC), // CLK_GPOUT2
+        REG_FIELD_WIDTH(CLOCKS_CLK_GPOUT3_DIV_FRAC), // CLK_GPOUT3
+        0,                                           // CLK_REF
+        REG_FIELD_WIDTH(CLOCKS_CLK_SYS_DIV_FRAC),    // CLK_SYS
+        0,                                           // CLK_PERI
+#if HAS_HSTX
+        0,                                           // CLK_HSTX
+#endif
+        0,                                           // CLK_USB
+        0,                                           // CLK_ADC
+#if HAS_RP2040_RTC
+        REG_FIELD_WIDTH(CLOCKS_CLK_RTC_DIV_FRAC),    // CLK_RTC
+#endif
+    };
+    return clock_div_frac_bits[clock];
+}
+
 void clock_stop(clock_handle_t clock) {
     clock_hw_t *clock_hw = &clocks_hw->clk[clock];
     hw_clear_bits(&clock_hw->ctrl, CLOCKS_CLK_USB_CTRL_ENABLE_BITS);
@@ -40,11 +86,15 @@ void clock_stop(clock_handle_t clock) {
 static void clock_configure_internal(clock_handle_t clock, uint32_t src, uint32_t auxsrc, uint32_t actual_freq, uint32_t div) {
     clock_hw_t *clock_hw = &clocks_hw->clk[clock];
 
-    // If increasing divisor, set divisor before source. Otherwise set source
-    // before divisor. This avoids a momentary overspeed when e.g. switching
-    // to a faster source and increasing divisor to compensate.
-    if (div > clock_hw->div)
-        clock_hw->div = div;
+    if (get_integer_divider_width(clock) > 0) {
+        // If increasing divisor, set divisor before source. Otherwise set source
+        // before divisor. This avoids a momentary overspeed when e.g. switching
+        // to a faster source and increasing divisor to compensate.
+        // Note: div == 0 encodes the maximum divisor (2^int_bits), so subtract 1
+        // to place 0 at the top of the unsigned range.
+        if (div - 1u > clock_hw->div - 1u)
+            clock_hw->div = div;
+    }
 
     // If switching a glitchless slice (ref or sys) to an aux source, switch
     // away from aux *first* to avoid passing glitches when changing aux mux.
@@ -89,9 +139,11 @@ static void clock_configure_internal(clock_handle_t clock, uint32_t src, uint32_
     // all other clocks have the ENABLE bit in the same position.
     hw_set_bits(&clock_hw->ctrl, CLOCKS_CLK_GPOUT0_CTRL_ENABLE_BITS);
 
-    // Now that the source is configured, we can trust that the user-supplied
-    // divisor is a safe value.
-    clock_hw->div = div;
+    if (get_integer_divider_width(clock) > 0) {
+        // Now that the source is configured, we can trust that the user-supplied
+        // divisor is a safe value.
+        clock_hw->div = div;
+    }
     // Store the configured frequency
     configured_freq[clock] = actual_freq;
 }
@@ -102,21 +154,40 @@ bool clock_configure(clock_handle_t clock, uint32_t src, uint32_t auxsrc, uint32
     if (freq > src_freq)
         return false;
 
-    uint64_t div64 =((((uint64_t) src_freq) << CLOCKS_CLK_GPOUT0_DIV_INT_LSB) / freq);
     uint32_t div, actual_freq;
-    if (div64 >> 32) {
-        // set div to 0 for maximum clock divider
-        div = 0;
-        actual_freq = src_freq >> (32 - CLOCKS_CLK_GPOUT0_DIV_INT_LSB);
-    } else {
-        div = (uint32_t) div64;
-#if PICO_RP2040
-        // on RP2040 only clock divider of 1, or  >= 2 are supported
-        if (div < (2u << CLOCKS_CLK_GPOUT0_DIV_INT_LSB)) {
-            div = (1u << CLOCKS_CLK_GPOUT0_DIV_INT_LSB);
+    if (get_fractional_divider_width(clock) == 0) {
+        uint32_t int_bits = get_integer_divider_width(clock);
+        if (int_bits == 0) {
+            invalid_params_if(HARDWARE_CLOCKS, src_freq != freq);
+            div = 0;
+            actual_freq = src_freq;
+        } else {
+            uint32_t int_div = src_freq / freq;
+            if (int_div >= (1u << int_bits)) {
+                // set div to 0 for maximum clock divider (2^int_bits)
+                div = 0;
+                actual_freq = src_freq >> int_bits;
+            } else {
+                div = int_div << CLOCKS_CLK_GPOUT0_DIV_INT_LSB;
+                actual_freq = src_freq / int_div;
+            }
         }
+    } else {
+        uint64_t div64 = ((((uint64_t) src_freq) << CLOCKS_CLK_GPOUT0_DIV_INT_LSB) / freq);
+        if (div64 >> 32) {
+            // set div to 0 for maximum clock divider
+            div = 0;
+            actual_freq = src_freq >> (32 - CLOCKS_CLK_GPOUT0_DIV_INT_LSB);
+        } else {
+            div = (uint32_t) div64;
+#if PICO_RP2040
+            // on RP2040 only clock divider of 1, or  >= 2 are supported
+            if (div < (2u << CLOCKS_CLK_GPOUT0_DIV_INT_LSB)) {
+                div = (1u << CLOCKS_CLK_GPOUT0_DIV_INT_LSB);
+            }
 #endif
-        actual_freq = (uint32_t) ((((uint64_t) src_freq) << CLOCKS_CLK_GPOUT0_DIV_INT_LSB) / div);
+            actual_freq = (uint32_t) ((((uint64_t) src_freq) << CLOCKS_CLK_GPOUT0_DIV_INT_LSB) / div);
+        }
     }
 
     clock_configure_internal(clock, src, auxsrc, actual_freq, div);
@@ -129,26 +200,49 @@ bool clock_configure_mhz(clock_handle_t clock, uint32_t src, uint32_t auxsrc, ui
     if (freq_mhz > src_freq_mhz)
         return false;
 
-    assert(src_freq_mhz <= (uint32_t)(CLOCKS_CLK_GPOUT0_DIV_INT_BITS >> CLOCKS_CLK_GPOUT0_DIV_INT_LSB));
+    uint32_t div, actual_freq;
+    if (get_fractional_divider_width(clock) == 0) {
+        uint32_t int_bits = get_integer_divider_width(clock);
+        if (int_bits == 0) {
+            invalid_params_if(HARDWARE_CLOCKS, src_freq_mhz != freq_mhz);
+            div = 0;
+            actual_freq = src_freq_mhz * MHZ;
+        } else {
+            uint32_t int_div = src_freq_mhz / freq_mhz;
+            if (int_div >= (1u << int_bits)) {
+                div = 0;
+                actual_freq = (src_freq_mhz * MHZ) >> int_bits;
+            } else {
+                div = int_div << CLOCKS_CLK_GPOUT0_DIV_INT_LSB;
+                actual_freq = (src_freq_mhz * MHZ) / int_div;
+            }
+        }
+    } else {
+        assert(src_freq_mhz <= (uint32_t)(CLOCKS_CLK_GPOUT0_DIV_INT_BITS >> CLOCKS_CLK_GPOUT0_DIV_INT_LSB));
 
-    if (src_freq_mhz > (uint32_t)(CLOCKS_CLK_GPOUT0_DIV_INT_BITS >> CLOCKS_CLK_GPOUT0_DIV_INT_LSB))
-        return false;
+        if (src_freq_mhz > (uint32_t)(CLOCKS_CLK_GPOUT0_DIV_INT_BITS >> CLOCKS_CLK_GPOUT0_DIV_INT_LSB))
+            return false;
 
-    uint32_t div = (uint32_t)((((uint32_t) src_freq_mhz) << CLOCKS_CLK_GPOUT0_DIV_INT_LSB) / freq_mhz);
+        div = (uint32_t)((((uint32_t) src_freq_mhz) << CLOCKS_CLK_GPOUT0_DIV_INT_LSB) / freq_mhz);
 #if PICO_RP2040
-    // on RP2040 only clock divider of 1, or  >= 2 are supported
-    if (div < (2u << CLOCKS_CLK_GPOUT0_DIV_INT_LSB)) {
-        div = (1u << CLOCKS_CLK_GPOUT0_DIV_INT_LSB);
-    }
+        // on RP2040 only clock divider of 1, or  >= 2 are supported
+        if (div < (2u << CLOCKS_CLK_GPOUT0_DIV_INT_LSB)) {
+            div = (1u << CLOCKS_CLK_GPOUT0_DIV_INT_LSB);
+        }
 #endif
-    uint32_t actual_freq = (uint32_t) ((((uint32_t) src_freq_mhz) << CLOCKS_CLK_GPOUT0_DIV_INT_LSB) / div) * MHZ;
+        actual_freq = (uint32_t) ((((uint32_t) src_freq_mhz) << CLOCKS_CLK_GPOUT0_DIV_INT_LSB) / div) * MHZ;
+    }
 
     clock_configure_internal(clock, src, auxsrc, actual_freq, div);
     return true;
 }
 
 void clock_configure_int_divider(clock_handle_t clock, uint32_t src, uint32_t auxsrc, uint32_t src_freq, uint32_t int_divider) {
-    clock_configure_internal(clock, src, auxsrc, src_freq / int_divider, int_divider << CLOCKS_CLK_GPOUT0_DIV_INT_LSB);
+    uint32_t int_bits = get_integer_divider_width(clock);
+    uint32_t max_div = 1u << int_bits;
+    invalid_params_if(HARDWARE_CLOCKS, int_divider == 0 || int_divider > max_div);
+    uint32_t div = (int_divider == max_div) ? 0 : (int_divider << CLOCKS_CLK_GPOUT0_DIV_INT_LSB);
+    clock_configure_internal(clock, src, auxsrc, src_freq / int_divider, div);
 }
 
 void clock_configure_undivided(clock_handle_t clock, uint32_t src, uint32_t auxsrc, uint32_t src_freq) {
