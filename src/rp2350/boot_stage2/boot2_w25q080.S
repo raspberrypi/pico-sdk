@@ -57,6 +57,16 @@
 #error "RX delay greater than maximum"
 #endif
 
+// Extra clk_sys cycles that chip select stays deasserted between transfers, on
+// top of half a clock cycle. Some flash devices return bad data with none.
+
+#ifndef PICO_FLASH_SPI_MIN_DESELECT
+#define PICO_FLASH_SPI_MIN_DESELECT 1
+#endif
+#if (PICO_FLASH_SPI_MIN_DESELECT << QMI_M0_TIMING_MIN_DESELECT_LSB) & ~QMI_M0_TIMING_MIN_DESELECT_BITS
+#error "MIN_DESELECT greater than maximum"
+#endif
+
 // Define interface width: single/dual/quad IO
 #define FRAME_FORMAT SSI_CTRLR0_SPI_FRF_VALUE_QUAD
 
@@ -107,12 +117,13 @@
 0)
 
 // Setup timing parameters: short sequential-access cooldown, configured
-// CLKDIV and RXDELAY, and no constraints on CS max assertion, CS min
-// deassertion, or page boundary burst breaks.
+// CLKDIV, RXDELAY and CS min deassertion, and no constraints on CS max
+// assertion or page boundary burst breaks.
 #define INIT_M0_TIMING (\
-    1                      << QMI_M0_TIMING_COOLDOWN_LSB |\
-    PICO_FLASH_SPI_RXDELAY << QMI_M0_TIMING_RXDELAY_LSB |\
-    PICO_FLASH_SPI_CLKDIV  << QMI_M0_TIMING_CLKDIV_LSB |\
+    1                           << QMI_M0_TIMING_COOLDOWN_LSB |\
+    PICO_FLASH_SPI_MIN_DESELECT << QMI_M0_TIMING_MIN_DESELECT_LSB |\
+    PICO_FLASH_SPI_RXDELAY      << QMI_M0_TIMING_RXDELAY_LSB |\
+    PICO_FLASH_SPI_CLKDIV       << QMI_M0_TIMING_CLKDIV_LSB |\
 0)
 
 // Set command constants (e.g. EBh + A0h)
