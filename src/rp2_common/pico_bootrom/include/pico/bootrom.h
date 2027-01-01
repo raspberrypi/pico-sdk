@@ -478,6 +478,66 @@ static inline int rom_set_bootrom_stack(bootrom_stack_t *stack) {
 }
 #endif
 
+#ifdef __riscv
+#include <alloca.h>
+
+// PICO_CONFIG: PICO_BOOTROM_RISCV_LARGE_STACK_SIZE, Size in bytes of the larger bootrom stack that the bootrom wrappers (those which need a larger stack than the bootrom default) supply on RISC-V for the duration of the call (taken from the caller stack only when needed) unless the application has set one at least as big with rom_set_bootrom_stack already. 0 to supply none, type=int, default=768, group=pico_bootrom
+#ifndef PICO_BOOTROM_RISCV_LARGE_STACK_SIZE
+#define PICO_BOOTROM_RISCV_LARGE_STACK_SIZE 768
+#endif
+
+// On RISC-V the bootrom runs most of its API as emulated Arm code, on a stack of its own which is
+// only 264 bytes per core unless one has been set with rom_set_bootrom_stack(). Some functions need
+// more (rom_get_uf2_target_partition about 480 bytes, rom_pick_ab_partition about 376): overflowing
+// it makes the bootrom trap, so the call never returns. _ROM_RISCV_LARGE_STACK_ENTER() supplies a
+// larger one around such a call, unless the application has set one at least as big.
+//
+// Returns true if a larger stack is needed (the application has set none, or a smaller one): the
+// caller must then install one with rom_set_bootrom_stack(), and `prev` holds the application's stack
+// for _ROM_RISCV_LARGE_STACK_EXIT() to put back.
+// Returns false if the application's own stack is big enough (left in place), or if the stack can't
+// be changed now (e.g. called from within a bootrom call).
+static inline bool _rom_riscv_large_stack_needed(bootrom_stack_t *prev) {
+    *prev = (bootrom_stack_t) { .base = 0, .size = 0 };
+    if (rom_set_bootrom_stack(prev) != BOOTROM_OK) {
+        return false;
+    }
+    if (prev->base && prev->size >= PICO_BOOTROM_RISCV_LARGE_STACK_SIZE) {
+        // the application had set one at least as big: put it back, and use that
+        rom_set_bootrom_stack(prev);
+        return false;
+    }
+    return true;
+}
+
+static inline void _rom_riscv_large_stack_exit(bootrom_stack_t *prev, bool installed) {
+    if (installed) {
+        rom_set_bootrom_stack(prev);
+    }
+}
+
+#if PICO_BOOTROM_RISCV_LARGE_STACK_SIZE
+// The stack comes from alloca() here in the caller, not in a helper, so that it lasts until the
+// caller returns, and only when it is needed
+#define _ROM_RISCV_LARGE_STACK_SIZE_ALIGNED ((PICO_BOOTROM_RISCV_LARGE_STACK_SIZE + 3u) & ~3u)
+#define _ROM_RISCV_LARGE_STACK_ENTER() \
+    bootrom_stack_t _rom_large_stack_prev; \
+    bool _rom_large_stack_installed = _rom_riscv_large_stack_needed(&_rom_large_stack_prev); \
+    if (_rom_large_stack_installed) { \
+        bootrom_stack_t _rom_large_stack = { .base = alloca(_ROM_RISCV_LARGE_STACK_SIZE_ALIGNED), \
+                                             .size = _ROM_RISCV_LARGE_STACK_SIZE_ALIGNED }; \
+        rom_set_bootrom_stack(&_rom_large_stack); \
+    }
+#define _ROM_RISCV_LARGE_STACK_EXIT() _rom_riscv_large_stack_exit(&_rom_large_stack_prev, _rom_large_stack_installed)
+#endif // PICO_BOOTROM_RISCV_LARGE_STACK_SIZE
+#endif // __riscv
+
+#ifndef _ROM_RISCV_LARGE_STACK_ENTER
+// Arm, or none configured: nothing to supply
+#define _ROM_RISCV_LARGE_STACK_ENTER() ((void)0)
+#define _ROM_RISCV_LARGE_STACK_EXIT() ((void)0)
+#endif
+
 /*!
  * \brief Reboot using the watchdog
  * \ingroup pico_bootrom
@@ -808,7 +868,9 @@ static inline int rom_pick_ab_partition(uint8_t *workarea_base, uint32_t workare
     rom_pick_ab_partition_fn func = (rom_pick_ab_partition_fn) rom_func_lookup_inline(ROM_FUNC_PICK_AB_PARTITION);
     if (!bootrom_try_acquire_lock(BOOTROM_LOCK_SHA_256))
         return BOOTROM_ERROR_LOCK_REQUIRED;
+    _ROM_RISCV_LARGE_STACK_ENTER();
     int rc = func(workarea_base, workarea_size, partition_a_num, flash_update_boot_window_base);
+    _ROM_RISCV_LARGE_STACK_EXIT();
     bootrom_release_lock(BOOTROM_LOCK_SHA_256);
     return rc;
 }
@@ -878,7 +940,9 @@ static inline int rom_get_uf2_target_partition(uint8_t *workarea_base, uint32_t 
     rom_get_uf2_target_partition_fn func = (rom_get_uf2_target_partition_fn) rom_func_lookup_inline(ROM_FUNC_GET_UF2_TARGET_PARTITION);
     if (!bootrom_try_acquire_lock(BOOTROM_LOCK_SHA_256))
         return BOOTROM_ERROR_LOCK_REQUIRED;
+    _ROM_RISCV_LARGE_STACK_ENTER();
     int rc = func(workarea_base, workarea_size, family_id, partition_out);
+    _ROM_RISCV_LARGE_STACK_EXIT();
     bootrom_release_lock(BOOTROM_LOCK_SHA_256);
     return rc;
 }
