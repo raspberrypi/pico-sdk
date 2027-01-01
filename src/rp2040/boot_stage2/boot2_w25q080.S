@@ -68,11 +68,10 @@
 // are required.
 #define WAIT_CYCLES 4
 
-// If defined, we will read status reg, compare to SREG_DATA, and overwrite
-// with our value if the SR doesn't match.
-// We do a two-byte write to SR1 (01h cmd) rather than a one-byte write to
-// SR2 (31h cmd) as the latter command isn't supported by WX25Q080.
-// This isn't great because it will remove block protections.
+// If defined, we will read status reg, and set SREG_DATA if it isn't set.
+// We first do a one-byte write to SR2 (31h cmd). If that doesn't set it (e.g.
+// W25Q080 doesn't support 31h), we do a two-byte write to SR1 (01h cmd).
+// The 01h write isn't great because it will remove block protections.
 // A better solution is to use a volatile SR write if your device supports it.
 #define PROGRAM_STATUS_REG
 
@@ -80,6 +79,7 @@
 #define CMD_READ_STATUS 0x05
 #define CMD_READ_STATUS2 0x35
 #define CMD_WRITE_STATUS 0x01
+#define CMD_WRITE_STATUS2 0x31
 #define SREG_DATA 0x02  // Enable quad-SPI mode
 
 // ----------------------------------------------------------------------------
@@ -151,40 +151,53 @@ program_sregs:
     movs r1, #1
     str r1, [r3, #SSI_SSIENR_OFFSET]
 
+    // r1 holds the SR write command: 31h, then 01h
+    movs r1, #CMD_WRITE_STATUS2
+check_sreg:
     // Check whether SR needs updating
     movs r0, #CMD_READ_STATUS2
     bl read_flash_sreg
     movs r2, #SREG_DATA
-    cmp r0, r2
-    beq skip_sreg_programming
+    // Other SR2 bits may read as 1
+    tst r0, r2
+    bne skip_sreg_programming
+    // Preserve other SR2 bits
+    orrs r2, r0
 
     // Send write enable command
-    movs r1, #CMD_WRITE_ENABLE
-    str r1, [r3, #SSI_DR0_OFFSET]
+    movs r0, #CMD_WRITE_ENABLE
+    str r0, [r3, #SSI_DR0_OFFSET]
 
     // Poll for completion and discard RX
     bl wait_ssi_ready
-    ldr r1, [r3, #SSI_DR0_OFFSET]
+    ldr r0, [r3, #SSI_DR0_OFFSET]
 
     // Send status write command followed by data bytes
-    movs r1, #CMD_WRITE_STATUS
     str r1, [r3, #SSI_DR0_OFFSET]
+    cmp r1, #CMD_WRITE_STATUS
+    bne 1f
     movs r0, #0
-    str r0, [r3, #SSI_DR0_OFFSET]
-    str r2, [r3, #SSI_DR0_OFFSET]
+    str r0, [r3, #SSI_DR0_OFFSET]  // SR1 (01h only)
+1:
+    str r2, [r3, #SSI_DR0_OFFSET]  // SR2
 
+    // Discard 2 or 3 RX bytes
     bl wait_ssi_ready
-    ldr r1, [r3, #SSI_DR0_OFFSET]
-    ldr r1, [r3, #SSI_DR0_OFFSET]
-    ldr r1, [r3, #SSI_DR0_OFFSET]
+2:
+    ldr r0, [r3, #SSI_DR0_OFFSET]
+    ldr r0, [r3, #SSI_RXFLR_OFFSET]
+    cmp r0, #0
+    bne 2b
 
     // Poll status register for write completion
-1:
+3:
     movs r0, #CMD_READ_STATUS
     bl read_flash_sreg
-    movs r1, #1
-    tst r0, r1
-    bne 1b
+    lsrs r0, r0, #1
+    bcs 3b
+
+    subs r1, #(CMD_WRITE_STATUS2 - CMD_WRITE_STATUS)
+    bpl check_sreg
 
 skip_sreg_programming:
 
@@ -222,8 +235,8 @@ dummy_read:
         << SSI_SPI_CTRLR0_TRANS_TYPE_LSB)
 
     ldr r1, =(SPI_CTRLR0_ENTER_XIP)
-    ldr r0, =(XIP_SSI_BASE + SSI_SPI_CTRLR0_OFFSET)  // SPI_CTRL0 Register
-    str r1, [r0]
+    movs r0, #SSI_SPI_CTRLR0_OFFSET  // 0xf4, too big for an immediate offset
+    str r1, [r3, r0]
 
     movs r1, #1                      // Re-enable SSI
     str r1, [r3, #SSI_SSIENR_OFFSET]
@@ -259,8 +272,8 @@ configure_ssi:
         << SSI_SPI_CTRLR0_TRANS_TYPE_LSB)
 
     ldr r1, =(SPI_CTRLR0_XIP)
-    ldr r0, =(XIP_SSI_BASE + SSI_SPI_CTRLR0_OFFSET)
-    str r1, [r0]
+    movs r0, #SSI_SPI_CTRLR0_OFFSET
+    str r1, [r3, r0]
 
     movs r1, #1
     str r1, [r3, #SSI_SSIENR_OFFSET]   // Re-enable SSI

@@ -73,11 +73,10 @@
 // are required.
 #define WAIT_CYCLES 4
 
-// If defined, we will read status reg, compare to SREG_DATA, and overwrite
-// with our value if the SR doesn't match.
-// We do a two-byte write to SR1 (01h cmd) rather than a one-byte write to
-// SR2 (31h cmd) as the latter command isn't supported by WX25Q080.
-// This isn't great because it will remove block protections.
+// If defined, we will read status reg, and set SREG_DATA if it isn't set.
+// We first do a one-byte write to SR2 (31h cmd). If that doesn't set it (e.g.
+// W25Q080 doesn't support 31h), we do a two-byte write to SR1 (01h cmd).
+// The 01h write isn't great because it will remove block protections.
 // A better solution is to use a volatile SR write if your device supports it.
 #define PROGRAM_STATUS_REG
 
@@ -85,6 +84,7 @@
 #define CMD_READ_STATUS 0x05
 #define CMD_READ_STATUS2 0x35
 #define CMD_WRITE_STATUS 0x01
+#define CMD_WRITE_STATUS2 0x31
 #define SREG_DATA 0x02  // Enable quad-SPI mode
 
 // ----------------------------------------------------------------------------
@@ -177,11 +177,17 @@ program_sregs:
     andi a1, a1, QMI_DIRECT_CSR_BUSY_BITS
     bnez a1, 1b
 
+    // a2 holds the SR write command: 31h, then 01h
+    li a2, CMD_WRITE_STATUS2
+_check_sreg:
     // Check whether SR needs updating
     li a0, CMD_READ_STATUS2
     jal read_flash_sreg
-    addi a0, a0, -SREG_DATA
-    beqz a0, _skip_sreg_programming
+    // Other SR2 bits may read as 1
+    andi a4, a0, SREG_DATA
+    bnez a4, _skip_sreg_programming
+    // Preserve other SR2 bits
+    ori a4, a0, SREG_DATA
 
     // Send write enable command, discard RX
     li a0, CMD_WRITE_ENABLE
@@ -190,15 +196,20 @@ program_sregs:
     lw a0, QMI_DIRECT_RX_OFFSET(a3)
 
     // Send status write command followed by data bytes
+    sw a2, QMI_DIRECT_TX_OFFSET(a3)
     li a0, CMD_WRITE_STATUS
-    sw a0, QMI_DIRECT_TX_OFFSET(a3)
-    sw zero, QMI_DIRECT_TX_OFFSET(a3)
-    li a0, SREG_DATA
-    sw a0, QMI_DIRECT_TX_OFFSET(a3)
+    bne a2, a0, 1f
+    sw zero, QMI_DIRECT_TX_OFFSET(a3)  // SR1 (01h only)
+1:
+    sw a4, QMI_DIRECT_TX_OFFSET(a3)    // SR2
+
+    // Discard 2 or 3 RX bytes
     jal wait_qmi_ready
+2:
     lw a0, QMI_DIRECT_RX_OFFSET(a3)
-    lw a0, QMI_DIRECT_RX_OFFSET(a3)
-    lw a0, QMI_DIRECT_RX_OFFSET(a3)
+    lw a0, QMI_DIRECT_CSR_OFFSET(a3)
+    bexti a0, a0, QMI_DIRECT_CSR_RXEMPTY_LSB
+    beqz a0, 2b
 
     // Poll status register for write completion
 1:
@@ -206,6 +217,9 @@ program_sregs:
     jal read_flash_sreg
     andi a0, a0, 0x1
     bnez a0, 1b
+
+    addi a2, a2, -(CMD_WRITE_STATUS2 - CMD_WRITE_STATUS)
+    bgez a2, _check_sreg
 
 _skip_sreg_programming:
     // Disable direct mode
@@ -269,11 +283,17 @@ program_sregs:
     tst r0, #QMI_DIRECT_CSR_BUSY_BITS
     bne 1b
 
+    // r2 holds the SR write command: 31h, then 01h
+    movs r2, #CMD_WRITE_STATUS2
+_check_sreg:
     // Check whether SR needs updating
     movs r0, #CMD_READ_STATUS2
     bl read_flash_sreg
-    cmp r0, #SREG_DATA
-    beq _skip_sreg_programming
+    // Other SR2 bits may read as 1
+    tst r0, #SREG_DATA
+    bne _skip_sreg_programming
+    // Preserve other SR2 bits
+    orr r12, r0, #SREG_DATA
 
     // Send write enable command, discard RX
     movs r0, #CMD_WRITE_ENABLE
@@ -282,16 +302,21 @@ program_sregs:
     ldr r0, [r3, #QMI_DIRECT_RX_OFFSET]
 
     // Send status write command followed by data bytes
-    movs r0, #CMD_WRITE_STATUS
-    str r0, [r3, #QMI_DIRECT_TX_OFFSET]
+    str r2, [r3, #QMI_DIRECT_TX_OFFSET]
+    cmp r2, #CMD_WRITE_STATUS
+    bne 1f
     movs r0, #0
-    str r0, [r3, #QMI_DIRECT_TX_OFFSET]
-    movs r0, #SREG_DATA
-    str r0, [r3, #QMI_DIRECT_TX_OFFSET]
+    str r0, [r3, #QMI_DIRECT_TX_OFFSET]  // SR1 (01h only)
+1:
+    str r12, [r3, #QMI_DIRECT_TX_OFFSET] // SR2
+
+    // Discard 2 or 3 RX bytes
     bl wait_qmi_ready
+2:
     ldr r0, [r3, #QMI_DIRECT_RX_OFFSET]
-    ldr r0, [r3, #QMI_DIRECT_RX_OFFSET]
-    ldr r0, [r3, #QMI_DIRECT_RX_OFFSET]
+    ldr r0, [r3, #QMI_DIRECT_CSR_OFFSET]
+    tst r0, #QMI_DIRECT_CSR_RXEMPTY_BITS
+    beq 2b
 
     // Poll status register for write completion
 1:
@@ -299,6 +324,9 @@ program_sregs:
     bl read_flash_sreg
     lsrs r0, #1
     bcs 1b
+
+    subs r2, #(CMD_WRITE_STATUS2 - CMD_WRITE_STATUS)
+    bpl _check_sreg
 
 _skip_sreg_programming:
     // Disable direct mode
