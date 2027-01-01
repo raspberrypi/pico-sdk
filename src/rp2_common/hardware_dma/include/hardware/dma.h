@@ -762,6 +762,9 @@ static inline void dma_channel_abort(uint channel) {
     // Bit will go 0 once channel has reached safe state
     // (i.e. any in-flight transfers have retired)
     while (dma_hw->ch[channel].ctrl_trig & DMA_CH0_CTRL_TRIG_BUSY_BITS) tight_loop_contents();
+    // The datasheet says CHAN_ABORT must be polled until it reads zero, and the channel
+    // must not be restarted before then, so wait for this channel's abort bit too.
+    while (dma_hw->abort & (1u << channel)) tight_loop_contents();
 }
 
 /*! \brief  Enable single DMA channel's interrupt via DMA_IRQ_0
