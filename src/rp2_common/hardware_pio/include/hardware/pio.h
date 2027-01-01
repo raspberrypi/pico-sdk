@@ -1166,6 +1166,8 @@ static inline void pio_set_sm_multi_mask_enabled(PIO pio, uint32_t mask_prev, ui
                     ((mask_prev << PIO_CTRL_PREV_PIO_MASK_LSB) & PIO_CTRL_PREV_PIO_MASK_BITS) |
                     ((mask_next << PIO_CTRL_NEXT_PIO_MASK_LSB) & PIO_CTRL_NEXT_PIO_MASK_BITS));
     } else {
+        // only an XOR can clear some bits and set others in one write, so use hw_write_masked(), which does a
+        // read followed by an XOR; the masked state machines here and in prev/next are disabled in the same cycle
         hw_write_masked(&pio->ctrl,
                         PIO_CTRL_NEXTPREV_SM_DISABLE_BITS |
                         ((mask_prev << PIO_CTRL_PREV_PIO_MASK_LSB) & PIO_CTRL_PREV_PIO_MASK_BITS) |
@@ -1174,6 +1176,9 @@ static inline void pio_set_sm_multi_mask_enabled(PIO pio, uint32_t mask_prev, ui
                         PIO_CTRL_NEXTPREV_SM_DISABLE_BITS |
                         PIO_CTRL_PREV_PIO_MASK_BITS |
                         PIO_CTRL_NEXT_PIO_MASK_BITS);
+        // the read and XOR together are not atomic, so a concurrent disable of the same state machine could
+        // leave it enabled; clear the PIO_CTRL_SM_ENABLE bits again so it always ends up disabled
+        hw_clear_bits(&pio->ctrl, (mask << PIO_CTRL_SM_ENABLE_LSB) & PIO_CTRL_SM_ENABLE_BITS);
     }
 }
 #endif
