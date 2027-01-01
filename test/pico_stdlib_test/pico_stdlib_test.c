@@ -26,7 +26,7 @@ void test_builtin_bitops() {
                 1ull << (i & 63u),
                 i * 12345678123125ull,
         };
-        for(int j=0; j<count_of(vals32); j++) {
+        for(uint j=0; j<count_of(vals32); j++) {
             x += __builtin_popcount(vals32[j]);
             x += __builtin_popcountl(vals32[j]);
             x += (int32_t)__rev(vals32[j]);
@@ -46,7 +46,7 @@ void test_builtin_bitops() {
             if (__builtin_ctz(vals32[j]) != __builtin_ctzl(vals32[j])) x += 23;
 #endif
         }
-        for(int j=0; j<count_of(vals64); j++) {
+        for(uint j=0; j<count_of(vals64); j++) {
             x += __builtin_popcountll(vals64[j]);
             x += (int32_t)__revll(vals64[j]);
 #if !PICO_ON_DEVICE

@@ -47,7 +47,7 @@ static struct timeout {
     bool not_cancelled; // tried to cancel but it was done
 } timeouts[NUM_TIMEOUTS];
 
-int64_t timer_callback1(alarm_id_t id, void *user_data) {
+int64_t timer_callback1(__unused alarm_id_t id, void *user_data) {
     struct timeout *timeout = (struct timeout *)user_data;
     assert(timeout >= timeouts && timeout < (timeouts + NUM_TIMEOUTS));
     timeout->fired_at = get_absolute_time();
@@ -68,7 +68,7 @@ int sort_by_target(const void *a, const void *b) {
 static bool repeating_timer_callback(struct repeating_timer *t) {
     // check we get the right timer structure
     uint i = (uintptr_t)t->user_data;
-    hard_assert(i == (t - repeating_timers));
+    hard_assert(i == (uint)(t - repeating_timers));
     repeating_timer_callback_count[i]++;
     return true;
 }
@@ -363,7 +363,7 @@ static int batch_cancel_test(void) {
 
 #define ISSUE_195_TIMER_DELAY 50
 volatile int issue_195_counter;
-int64_t issue_195_callback(alarm_id_t id, void *user_data) {
+int64_t issue_195_callback(__unused alarm_id_t id, __unused void *user_data) {
     issue_195_counter++;
     return -ISSUE_195_TIMER_DELAY;
 }
@@ -400,14 +400,12 @@ static int issue_1812_test(void) {
     return 0;
 }
 
-static bool timer_callback_issue_1953(repeating_timer_t *rt) {
-    static int counter;
-    counter++;
+static bool timer_callback_issue_1953(__unused repeating_timer_t *rt) {
     return true;
 }
 
 // Callback should only occur if the alarm is set in the past
-static void alarm_pool_stuck_issue_1953(uint alarm) {
+static void alarm_pool_stuck_issue_1953(__unused uint alarm) {
     hard_assert(false);
 }
 
@@ -439,7 +437,7 @@ static int issue_1953_test(void) {
 }
 
 static int counter_2118;
-static bool timer_callback_issue_2118(repeating_timer_t *rt) {
+static bool timer_callback_issue_2118(__unused repeating_timer_t *rt) {
     counter_2118++;
     return true;
 }
@@ -533,7 +531,7 @@ static int issue_2148_test(void) {
     return 0;
 }
 
-static void fill_stack(int val) {
+static __unused void fill_stack(int val) {
     uint8_t array[50];
     memset(array, val, sizeof(array));
 }

@@ -424,7 +424,8 @@ uint64_t float2ufix64(float f, int e);
 #define _float2fix_inline(f, e) ({ \
     union { float _f; int32_t _i; } _u; \
     _u._f = (f); \
-    uint rc, tmp; \
+    int32_t rc; \
+    uint tmp; \
     pico_default_asm( \
         "vcvt.s32.f32 %0, %0, %4\n" \
         "vmov %2, %0\n" \

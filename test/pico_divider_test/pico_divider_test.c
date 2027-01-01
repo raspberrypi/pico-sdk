@@ -192,7 +192,7 @@ void test_random() {
 }
 #endif
 
-uint32_t __attribute__((naked)) time_32(uint32_t a, uint32_t b, uint32_t (*func)(uint32_t a, uint32_t b)) {
+uint32_t __attribute__((naked)) time_32(__unused uint32_t a, __unused uint32_t b, __unused uint32_t (*func)(uint32_t a, uint32_t b)) {
 #ifndef __riscv
     pico_default_asm (
         "push {r4, r5, lr}\n"
@@ -212,7 +212,7 @@ uint32_t __attribute__((naked)) time_32(uint32_t a, uint32_t b, uint32_t (*func)
 #endif
 }
 
-uint32_t __attribute__((naked)) time_64(uint64_t a, uint64_t b, uint64_t (*func64)(uint64_t a, uint64_t b)) {
+uint32_t __attribute__((naked)) time_64(__unused uint64_t a, __unused uint64_t b, __unused uint64_t (*func64)(uint64_t a, uint64_t b)) {
 #ifndef __riscv
     pico_default_asm (
     "push {r4-r6, lr}\n"

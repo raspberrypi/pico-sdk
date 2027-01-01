@@ -9,7 +9,7 @@
 // regression test for https://github.com/raspberrypi/pico-sdk/issues/3115 - a timed dormant/Pstate
 // sleep must disarm its wakeup alarm, otherwise a following GPIO dormant/Pstate wakes immediately
 
-bool repeater(repeating_timer_t *timer) {
+bool repeater(__unused repeating_timer_t *timer) {
     if (aon_timer_is_running()) {
         printf("  Repeating timer at %dms (aon: %dms)\n", to_ms_since_boot(get_absolute_time()), to_ms_since_boot(aon_timer_get_absolute_time()));
     } else {

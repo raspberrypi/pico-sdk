@@ -17,7 +17,7 @@
 #define COUNT 10000
 
 #define COUNTER_INIT_VALUE 7
-volatile __thread int counter = COUNTER_INIT_VALUE;
+__thread volatile int counter = COUNTER_INIT_VALUE;
 __thread int zero;
 int core1_count;
 int core1_extern;
