@@ -1095,7 +1095,11 @@ int pio_sm_init(PIO pio, uint sm, uint initial_pc, const pio_sm_config *config);
 static inline void pio_sm_set_enabled(PIO pio, uint sm, bool enabled) {
     check_pio_param(pio);
     check_sm_param(sm);
-    pio->ctrl = (pio->ctrl & ~(1u << sm)) | (bool_to_bit(enabled) << sm);
+    if (enabled) {
+        hw_set_bits(&pio->ctrl, 1u << (PIO_CTRL_SM_ENABLE_LSB + sm));
+    } else {
+        hw_clear_bits(&pio->ctrl, 1u << (PIO_CTRL_SM_ENABLE_LSB + sm));
+    }
 }
 
 /*! \brief Check if a PIO state machine is enabled or disabled
@@ -1127,7 +1131,11 @@ static inline bool pio_sm_is_enabled(PIO pio, uint sm) {
 static inline void pio_set_sm_mask_enabled(PIO pio, uint32_t mask, bool enabled) {
     check_pio_param(pio);
     check_sm_mask(mask);
-    pio->ctrl = (pio->ctrl & ~mask) | (enabled ? mask : 0u);
+    if (enabled) {
+        hw_set_bits(&pio->ctrl, (mask << PIO_CTRL_SM_ENABLE_LSB) & PIO_CTRL_SM_ENABLE_BITS);
+    } else {
+        hw_clear_bits(&pio->ctrl, (mask << PIO_CTRL_SM_ENABLE_LSB) & PIO_CTRL_SM_ENABLE_BITS);
+    }
 }
 
 #if PICO_PIO_VERSION > 0
@@ -1151,12 +1159,27 @@ static inline void pio_set_sm_multi_mask_enabled(PIO pio, uint32_t mask_prev, ui
     check_sm_mask(mask_prev);
     check_sm_mask(mask);
     check_sm_mask(mask_next);
-    pio->ctrl = (pio->ctrl & ~(mask << PIO_CTRL_SM_ENABLE_LSB)) |
-                (enabled ? ((mask << PIO_CTRL_SM_ENABLE_LSB) & PIO_CTRL_SM_ENABLE_BITS) : 0) |
-                (enabled ? PIO_CTRL_NEXTPREV_SM_ENABLE_BITS : PIO_CTRL_NEXTPREV_SM_DISABLE_BITS) |
-                ((mask_prev << PIO_CTRL_PREV_PIO_MASK_LSB) & PIO_CTRL_PREV_PIO_MASK_BITS) |
-                ((mask_next << PIO_CTRL_NEXT_PIO_MASK_LSB) & PIO_CTRL_NEXT_PIO_MASK_BITS);
-
+    if (enabled) {
+        hw_set_bits(&pio->ctrl,
+                    ((mask << PIO_CTRL_SM_ENABLE_LSB) & PIO_CTRL_SM_ENABLE_BITS) |
+                    PIO_CTRL_NEXTPREV_SM_ENABLE_BITS |
+                    ((mask_prev << PIO_CTRL_PREV_PIO_MASK_LSB) & PIO_CTRL_PREV_PIO_MASK_BITS) |
+                    ((mask_next << PIO_CTRL_NEXT_PIO_MASK_LSB) & PIO_CTRL_NEXT_PIO_MASK_BITS));
+    } else {
+        // only an XOR can clear some bits and set others in one write, so use hw_write_masked(), which does a
+        // read followed by an XOR; the masked state machines here and in prev/next are disabled in the same cycle
+        hw_write_masked(&pio->ctrl,
+                        PIO_CTRL_NEXTPREV_SM_DISABLE_BITS |
+                        ((mask_prev << PIO_CTRL_PREV_PIO_MASK_LSB) & PIO_CTRL_PREV_PIO_MASK_BITS) |
+                        ((mask_next << PIO_CTRL_NEXT_PIO_MASK_LSB) & PIO_CTRL_NEXT_PIO_MASK_BITS),
+                        ((mask << PIO_CTRL_SM_ENABLE_LSB) & PIO_CTRL_SM_ENABLE_BITS) |
+                        PIO_CTRL_NEXTPREV_SM_DISABLE_BITS |
+                        PIO_CTRL_PREV_PIO_MASK_BITS |
+                        PIO_CTRL_NEXT_PIO_MASK_BITS);
+        // the read and XOR together are not atomic, so a concurrent disable of the same state machine could
+        // leave it enabled; clear the PIO_CTRL_SM_ENABLE bits again so it always ends up disabled
+        hw_clear_bits(&pio->ctrl, (mask << PIO_CTRL_SM_ENABLE_LSB) & PIO_CTRL_SM_ENABLE_BITS);
+    }
 }
 #endif
 
