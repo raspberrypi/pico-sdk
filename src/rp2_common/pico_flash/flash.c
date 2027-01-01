@@ -131,7 +131,13 @@ static void __not_in_flash_func(flash_lockout_task)(__unused void *vother_core_n
     lockout_state[other_core_num] = FREERTOS_LOCKOUT_LOCKEE_DONE;
     __sev();
     // bye bye
+#if configSUPPORT_DYNAMIC_ALLOCATION
     vTaskDelete(NULL);
+#else
+    // a task which deletes itself is only cleaned up later, by the idle task. However the next call re-uses our static TCB
+    // and stack, possibly before the idle task has run, so leave it to that call to delete us
+    vTaskSuspend(NULL);
+#endif
 }
 #endif
 
@@ -152,7 +158,18 @@ static int default_enter_safe_zone_timeout_ms(__unused uint32_t timeout_ms) {
 #else
         static StackType_t flash_lockout_stack[configMINIMAL_STACK_SIZE];
         static StaticTask_t flash_lockout_task_tcb;
+        static TaskHandle_t last_task_handle;
+        if (last_task_handle) {
+            // Make sure the last lockout task cannot be scheduled again, as it may not have reached its vTaskSuspend yet...
+            vTaskSuspend(last_task_handle);
+            // ... and wait for it to leave the other core, as vTaskDelete is only synchronous if the task is not running
+            while (xTaskGetCurrentTaskHandleForCore((BaseType_t)(core_num ^ 1)) == last_task_handle) {
+                tight_loop_contents();
+            }
+            vTaskDelete(last_task_handle);
+        }
         task_handle = xTaskCreateStaticAffinitySet(flash_lockout_task, "flash lockout", configMINIMAL_STACK_SIZE, (void *)core_num, 0, flash_lockout_stack, &flash_lockout_task_tcb, 1u << (core_num ^ 1));
+        last_task_handle = task_handle;
         if (task_handle == NULL) {
 #endif
             return PICO_ERROR_INSUFFICIENT_RESOURCES;
