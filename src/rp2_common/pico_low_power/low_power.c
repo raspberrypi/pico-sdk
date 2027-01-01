@@ -858,7 +858,7 @@ PICO_RUNTIME_INIT_FUNC_RUNTIME(runtime_init_low_power_cache_unpin, PICO_RUNTIME_
 #if !PICO_RUNTIME_NO_INIT_RP2350_SLEEP_FIX
 #include "hardware/sync.h"
 void __weak __not_in_flash_func(runtime_init_rp2350_sleep_fix)(void) {
-    if (watchdog_hw->reason && WATCHDOG_REASON_TIMER_BITS) { // detect rom_reboot() usage
+    if (watchdog_hw->reason & WATCHDOG_REASON_TIMER_BITS) { // detect rom_reboot() usage
         uint32_t flags = save_and_disable_interrupts();
 
         // Clear (and save) NVIC mask so only the dummy can fire
