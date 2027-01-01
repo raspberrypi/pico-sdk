@@ -292,10 +292,10 @@ int psram_reinitialize(void) {
     // psram_configure_params must have been called to set the parameters
     invalid_params_if_and_return(HARDWARE_PSRAM, psram_divisor == 0, PICO_ERROR_PRECONDITION_NOT_MET);
 
-#if PICO_RP2350_A2_SUPPORTED
-    // Workaround for RP2350-E14, where the bootrom only does this for GPIO 0 instead of the correct CS pin
-    hw_clear_bits(&pads_bank0_hw->io[flash_devinfo_get_cs_gpio(1)], PADS_BANK0_GPIO0_ISO_BITS);
-#endif
+    // Configure the CS1 GPIO before removing pad isolation so QMI holds CS1
+    // deselected (this also works around RP2350-E14, where the bootrom only
+    // clears pad isolation for GPIO 0).
+    gpio_set_function(flash_devinfo_get_cs_gpio(1), GPIO_FUNC_XIP_CS1);
 
     // Register the function to initialize the QMI CS1 configuration
     flash_set_qmi_cs1_setup_function(psram_initialize_internal);
