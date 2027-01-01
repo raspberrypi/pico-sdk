@@ -143,18 +143,24 @@ Revision: $Rev: 25842 $
     #elif (defined __ARM_ARCH_7EM__)              // Cortex-M4/M7
       #define _CORE_HAS_RTT_ASM_SUPPORT 1
       #define _CORE_NEEDS_DMB           1         // Only Cortex-M7 needs a DMB but we cannot distinguish M4 and M7 here...
-      #define RTT__DMB() __asm volatile ("dmb\n" : : :);
+      #define RTT__DMB() __asm volatile ("dmb\n" : : : "memory");
     #elif (defined __ARM_ARCH_8M_BASE__)          // Cortex-M23
       #define _CORE_HAS_RTT_ASM_SUPPORT 0
       #define _CORE_NEEDS_DMB           1
-      #define RTT__DMB() __asm volatile ("dmb\n" : : :);
+      #define RTT__DMB() __asm volatile ("dmb\n" : : : "memory");
     #elif (defined __ARM_ARCH_8M_MAIN__)          // Cortex-M33
       #define _CORE_HAS_RTT_ASM_SUPPORT 1
       #define _CORE_NEEDS_DMB           1
-      #define RTT__DMB() __asm volatile ("dmb\n" : : :);
+      #define RTT__DMB() __asm volatile ("dmb\n" : : : "memory");
     #elif ((defined __ARM_ARCH_7A__) || (defined __ARM_ARCH_7R__))  // Cortex-A/R 32-bit ARMv7-A/R
       #define _CORE_NEEDS_DMB           1
-      #define RTT__DMB() __asm volatile ("dmb\n" : : :);
+      #define RTT__DMB() __asm volatile ("dmb\n" : : : "memory");
+    #elif (defined __aarch64__)
+      #define _CORE_NEEDS_DMB           1
+      #define RTT__DMB() __asm volatile ("dmb ish\n" : : : "memory");
+    #elif (defined __riscv)
+      #define _CORE_NEEDS_DMB           1
+      #define RTT__DMB() __asm volatile ("fence rw, rw\n" : : : "memory");
     #else
       #define _CORE_HAS_RTT_ASM_SUPPORT 0
     #endif
@@ -242,6 +248,8 @@ Revision: $Rev: 25842 $
 #ifndef RTT__DMB
   #if _CORE_NEEDS_DMB
     #error "Don't know how to place inline assembly for DMB"
+  #elif (defined __GNUC__) || (defined __clang__)
+    #define RTT__DMB() __asm volatile ("" : : : "memory")
   #else
     #define RTT__DMB()
   #endif
