@@ -41,6 +41,16 @@ static_assert((CYW43_PIN_WL_DATA_OUT < 32 && CYW43_PIN_WL_DATA_IN < 32 && CYW43_
 #define SPI_OFFSET_END __CONCAT(SPI_PROGRAM_NAME, _offset_end)
 #define SPI_OFFSET_LP1_END __CONCAT(SPI_PROGRAM_NAME, _offset_lp1_end)
 
+typedef struct {
+    PIO pio;
+    uint pio_offset;
+    uint pio_sm;
+    int8_t dma_out;
+    int8_t dma_in;
+} bus_data_t;
+
+static bus_data_t bus_data_instance;
+
 #if !CYW43_PIO_CLOCK_DIV_DYNAMIC
 #define cyw43_pio_clock_div_int CYW43_PIO_CLOCK_DIV_INT
 #define cyw43_pio_clock_div_frac8 CYW43_PIO_CLOCK_DIV_FRAC8
@@ -51,6 +61,11 @@ static uint8_t cyw43_pio_clock_div_frac8 = CYW43_PIO_CLOCK_DIV_FRAC8;
 void cyw43_set_pio_clkdiv_int_frac8(uint32_t clock_div_int, uint8_t clock_div_frac8) {
     cyw43_pio_clock_div_int = clock_div_int;
     cyw43_pio_clock_div_frac8 = clock_div_frac8;
+    // Apply it now if the driver is already running. The SM is idle between transfers, and each
+    // transfer restarts its clock divider.
+    if (bus_data_instance.pio) {
+        pio_sm_set_clkdiv_int_frac8(bus_data_instance.pio, bus_data_instance.pio_sm, clock_div_int, clock_div_frac8);
+    }
 }
 #endif
 
@@ -92,16 +107,6 @@ __force_inline static uint32_t __swap16x2(uint32_t a) {
     return a;
 }
 #define SWAP32(a) __swap16x2(a)
-
-typedef struct {
-    PIO pio;
-    uint pio_offset;
-    uint pio_sm;
-    int8_t dma_out;
-    int8_t dma_in;
-} bus_data_t;
-
-static bus_data_t bus_data_instance;
 
 int cyw43_spi_init(cyw43_int_t *self) {
     // Only does something if CYW43_LOGIC_DEBUG=1
