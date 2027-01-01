@@ -87,20 +87,20 @@ void dma_channel_cleanup(uint channel) {
 
 void print_dma_ctrl(dma_channel_hw_t *channel) {
     uint32_t ctrl = channel->ctrl_trig;
-    int rgsz = (ctrl & DMA_CH0_CTRL_TRIG_RING_SIZE_BITS) >> DMA_CH0_CTRL_TRIG_RING_SIZE_LSB;
+    int rgsz = EXTRACT_REG_FIELD(ctrl, DMA_CH0_CTRL_TRIG_RING_SIZE);
     printf("(%08x) ber %d rer %d wer %d busy %d trq %d cto %d rgsl %d rgsz %d inw %d inr %d sz %d hip %d en %d",
            (uint) ctrl,
            ctrl & DMA_CH0_CTRL_TRIG_AHB_ERROR_BITS ? 1 : 0,
            ctrl & DMA_CH0_CTRL_TRIG_READ_ERROR_BITS ? 1 : 0,
            ctrl & DMA_CH0_CTRL_TRIG_WRITE_ERROR_BITS ? 1 : 0,
            ctrl & DMA_CH0_CTRL_TRIG_BUSY_BITS ? 1 : 0,
-           (int) ((ctrl & DMA_CH0_CTRL_TRIG_TREQ_SEL_BITS) >> DMA_CH0_CTRL_TRIG_TREQ_SEL_LSB),
-           (int) ((ctrl & DMA_CH0_CTRL_TRIG_CHAIN_TO_BITS) >> DMA_CH0_CTRL_TRIG_CHAIN_TO_LSB),
+           (int)EXTRACT_REG_FIELD(ctrl, DMA_CH0_CTRL_TRIG_TREQ_SEL),
+           (int)EXTRACT_REG_FIELD(ctrl, DMA_CH0_CTRL_TRIG_CHAIN_TO),
            ctrl & DMA_CH0_CTRL_TRIG_RING_SEL_BITS ? 1 : 0,
            rgsz ? (1 << rgsz) : 0,
            ctrl & DMA_CH0_CTRL_TRIG_INCR_WRITE_BITS ? 1 : 0,
            ctrl & DMA_CH0_CTRL_TRIG_INCR_READ_BITS ? 1 : 0,
-           1 << ((ctrl & DMA_CH0_CTRL_TRIG_DATA_SIZE_BITS) >> DMA_CH0_CTRL_TRIG_DATA_SIZE_LSB),
+           1 << EXTRACT_REG_FIELD(ctrl, DMA_CH0_CTRL_TRIG_DATA_SIZE),
            ctrl & DMA_CH0_CTRL_TRIG_HIGH_PRIORITY_BITS ? 1 : 0,
            ctrl & DMA_CH0_CTRL_TRIG_EN_BITS ? 1 : 0);
 }

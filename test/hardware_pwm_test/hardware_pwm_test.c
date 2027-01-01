@@ -126,7 +126,7 @@ int main() {
 
             for (int m = PWM_DIV_FREE_RUNNING; m <= PWM_DIV_B_FALLING; m++) {
                 pwm_set_clkdiv_mode(pwm, m);
-                PICOTEST_CHECK_CHANNEL(pwm, ((slice->csr & PWM_CH0_CSR_DIVMODE_BITS) >> PWM_CH0_CSR_DIVMODE_LSB) == m,
+                PICOTEST_CHECK_CHANNEL(pwm, EXTRACT_REG_FIELD(slice->csr, PWM_CH0_CSR_DIVMODE) == m,
                                        "pwm_set_clkdiv_mode");
             }
         }

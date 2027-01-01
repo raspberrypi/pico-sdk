@@ -153,7 +153,7 @@ static __force_inline uint __get_current_exception(void) {
         return 0;
     } else {
         return VTABLE_FIRST_IRQ + (
-                (meicontext & RVCSR_MEICONTEXT_IRQ_BITS) >> RVCSR_MEICONTEXT_IRQ_LSB
+                EXTRACT_REG_FIELD(meicontext, RVCSR_MEICONTEXT_IRQ)
         );
     }
 #else
