@@ -13,6 +13,7 @@
 
 // PICO_CONFIG: PICO_FLASH_SPI_CLKDIV, Clock divider from clk_sys to use for serial flash communications in boot stage 2. On RP2040 this must be a multiple of 2. This define applies to compilation of the boot stage 2 not the main application, type=int, default=varies; often specified in board header, advanced=true, group=boot_stage2
 // PICO_CONFIG: PICO_FLASH_SPI_RXDELAY, Receive delay in 1/2 clock cycles to use for serial flash communications in boot stage 2. This define applies to compilation of the boot stage 2 not the main application, type=int, default=varies; often specified in board header, advanced=true, group=boot_stage2
+// PICO_CONFIG: PICO_FLASH_SPI_MIN_DESELECT, Extra clk_sys cycles the flash chip select stays deasserted between transfers in boot stage 2 (on top of half a clock cycle). This define applies to compilation of the boot stage 2 not the main application, type=int, default=1, min=0, max=31, advanced=true, group=boot_stage2
 
 // PICO_CONFIG: PICO_BUILD_BOOT_STAGE2_NAME, Name of the boot stage 2 if selected in the build system. This define applies to compilation of the boot stage 2 not the main application, group=boot_stage2
 #ifdef PICO_BUILD_BOOT_STAGE2_NAME
