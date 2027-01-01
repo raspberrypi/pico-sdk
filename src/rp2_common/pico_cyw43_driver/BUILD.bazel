@@ -18,6 +18,7 @@ cc_library(
     name = "pico_cyw43_driver",
     srcs = [
         "cyw43_bus_pio_spi.c",
+        "cyw43_bus_spi_common.c",
         "cyw43_driver.c",
     ],
     hdrs = [
