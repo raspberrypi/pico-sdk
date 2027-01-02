@@ -139,6 +139,9 @@ uint i2c_set_baudrate(i2c_inst_t *i2c, uint baudrate);
 /*! \brief  Set I2C port to slave mode
  *  \ingroup hardware_i2c
  *
+ * In slave mode, a read from the master holds SCL low until data is written to the Tx FIFO, so the application
+ * must answer every read request; \ref pico_i2c_slave handles this with its \ref I2C_SLAVE_REQUEST event.
+ *
  * \param i2c Either \ref i2c0 or \ref i2c1
  * \param slave true to use slave mode, false to use master mode
  * \param addr If \p slave is true, set the slave address to this value
